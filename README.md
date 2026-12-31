@@ -4,7 +4,7 @@ ABTO is a Minecraft Forge mod that reduces the network traffic needed to load ch
 
 **[Download 0.1.3 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.3-beta)** · Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 18
 
-[Setup and upgrades](docs/setup.md) · [Release notes](docs/releases/v0.1.3-beta.md) · [Traffic report](benchmarks/v18/TRAFFIC.md) · [Full test record](benchmarks/v18/README.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Setup and upgrades](docs/setup.md) · [Release notes](docs/releases/v0.1.3-beta.md) · [Vanilla, Forge, C2ME and ABTO](benchmarks/four-way/README.md) · [Benchmark archive](benchmarks/README.md) · [Security](SECURITY.md) · [License](LICENSE)
 
 ## Install 0.1.3 Beta
 
@@ -16,7 +16,24 @@ The same signed pair works on independent servers. Each new host generates its i
 
 **V5 shares its seed with authorized clients.** Use a backed-up test world. Signatures and obfuscation cannot guarantee seed secrecy or prevent compatible implementations or reverse engineering.
 
-## What the two-machine test measured
+## Vanilla, Forge, C2ME and ABTO at 256 target chunks
+
+**ABTO used the least game traffic. C2ME installed all 256 targets first in every trial.** On a fresh join, ABTO used 70.84% less traffic than the vanilla server and 75.87% less than C2ME. ABTO finished 19.35% sooner than Vanilla and took 44.78% longer than C2ME. Its client used 4.70 times the CPU time of the client on Vanilla.
+
+| Fresh join | First (s) | 7×7 (s) | All 256 (s) | Both ways (MB) | Server CPU (s) | Client CPU (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Vanilla | 4.208 | 4.890 | 9.052 | 1.807 | 37.06 | 9.40 |
+| Forge | 4.648 | 5.349 | 9.506 | 1.840 | 39.63 | 10.27 |
+| C2ME | 3.577 | 3.799 | 5.043 | 2.183 | 40.86 | 7.84 |
+| ABTO | 3.643 | 4.785 | 7.300 | 0.527 | 35.89 | 44.22 |
+
+Across the join, teleport and reconnect windows together, ABTO transferred **1.209 MB** versus 5.711 MB for Vanilla, 5.823 MB for Forge and 6.028 MB for C2ME. The three windows totaled 18.861 s with ABTO, 18.130 s with Vanilla, 19.231 s with Forge and 8.048 s with C2ME. ABTO used more total CPU on both hosts over the sequence. No ABTO cache hits were recorded in these runs.
+
+These are medians over four worlds per server, one spectator per world, on an Intel Core i5-14600KF server and an Apple M4 client. Vanilla used the unmodified Mojang server with a process observer. All clients used a Forge observer. ABTO used instrumented 0.1.3 code with default settings and V5 terrain. The other servers used standard terrain. Traffic counts game TCP payload including extra chunks. A separate play session shared the hardware.
+
+[Four-way results and chart](benchmarks/four-way/README.md) · [Timings, traffic, CPU and frame times](benchmarks/four-way/TABLES.md) · [Method](benchmarks/four-way/METHOD.md) · [48 measurements](benchmarks/four-way/measured.csv) · [75 earlier runs](benchmarks/four-way/HISTORY.md)
+
+## Optional profile F at 1,024 target chunks
 
 The optional F profile transferred **1,423,514 bytes** for 1,024 new target chunks. That is 5.54% less traffic than 0.1.2 and 78.83% less than C2ME. Most of the improvement against 0.1.2 came from smaller uploads.
 
@@ -50,7 +67,7 @@ In an earlier protocol 17 loopback test of 81 returning chunks, median traffic f
 
 ## Historical 0.1.2 Beta traffic for 1,024 new chunks
 
-**1.573 MB total across both directions, or 1.50 KiB per target chunk.** This is **7.17% less** than protocol 15 in the interleaved comparison and **75.47% less** than a separate historical Forge multiplayer baseline. Uploads remain higher than vanilla because clients send requests and proofs.
+**1.573 MB total across both directions, or 1.50 KiB per target chunk.** This is **7.17% less** than protocol 15 in the interleaved comparison and **75.47% less** than a separate historical Forge multiplayer baseline. Uploads remain higher than the historical Forge control because clients send requests and proofs.
 
 ![Median TCP payload for 1,024 targets. Forge 6.412 MB, ABTO protocols 14, 15 and 16 used 2.105, 1.694 and 1.573 MB.](benchmarks/v16/traffic.svg)
 
@@ -72,7 +89,7 @@ The client groups consecutive requests while the player is stationary. Both side
 
 Totals are summed per run before taking medians. Traffic through first installation rose 1.57%. Median load-window CPU utilization during loading rose from 66.19% to 67.92%. In a separate audit, 2,048 snapshot pairs matched at two stages across 1,024 distinct coordinates. Independent sessions differed at 85 coordinates after unsynchronized simulation.
 
-These are diagnostic runs of the same generation and synchronization code as 0.1.2 Beta, with one player on one M4, seed 0, V5, view 22 and TCP loopback. Background load varied. Signed builds were smoke-tested separately. No timed online account or native x64 run is available for this beta.
+These are diagnostic runs of the same generation and synchronization code as 0.1.2 Beta, with one player on one M4, seed 0, V5, view 22 and TCP loopback. Background load varied. Signed builds were smoke-tested separately. This series excluded online account sign-in. Later [two-host trials](benchmarks/four-way/HISTORY.md) used a native x64 server with 0.1.2 as a control.
 
 ## How ABTO builds on C2ME
 
@@ -92,15 +109,15 @@ ABTO reduced downloads and server CPU time. Protocol 15 increased upload from 4,
 
 ## Forge baseline on a dedicated x64 server and an M4 client
 
-The tables below describe the earlier `0.1.60-dev` diagnostic build on two machines. The [current two-host evaluation](benchmarks/v18/README.md) reports protocols 16 and 18 separately.
+The tables below describe the earlier `0.1.60-dev` diagnostic build on two machines. The original control used Forge without ABTO. The [later four-way comparison](benchmarks/four-way/README.md) measures the unmodified Mojang server separately.
 
-With an Intel Core i5-14600KF server and an Apple M4 client, ABTO reduced bidirectional game traffic by **68.34%** and server CPU time by **19.87%** compared with vanilla multiplayer. Local generation has a cost. Client CPU time rose to **3.88×** the vanilla multiplayer figure.
+With an Intel Core i5-14600KF server and an Apple M4 client, ABTO reduced bidirectional game traffic by **68.34%** and server CPU time by **19.87%** compared with Forge multiplayer. Local generation has a cost. Client CPU time rose to **3.88×** the Forge multiplayer figure.
 
 | Median of three runs | First chunk | Nearby 7×7 | All installed | Game traffic | Server CPU time |
 |---|---:|---:|---:|---:|---:|
-| Vanilla multiplayer | 6.15 s | 6.88 s | 22.00 s | 6.40 MB | 83.46 s |
+| Forge multiplayer | 6.15 s | 6.88 s | 22.00 s | 6.40 MB | 83.46 s |
 | **ABTO V5** | **4.75 s** | **5.78 s** | **18.29 s** | **2.03 MB** | **66.88 s** |
-| M4 singleplayer | 7.52 s | 8.78 s | 35.46 s | — | — |
+| M4 Forge singleplayer | 7.52 s | 8.78 s | 35.46 s | — | — |
 
 The test used one player, seed 0, view distance 22 and a new 32×32 target. Timing ends at installation. Traffic counts game TCP payload over an SSH tunnel and excludes tunnel overhead. V5 has its own decoration rules. Heavily edited terrain, public networks and concurrent players need separate tests.
 
@@ -124,6 +141,9 @@ The [setup guide](docs/setup.md) covers installation, backups, key changes and b
 
 ```sh
 ./gradlew verify dist :core:testObfuscated
+python3 -B benchmarks/four-way/verify.py
+python3 -B benchmarks/four-way/report.py
+python3 -B benchmarks/four-way/archive.py
 python3 -B benchmarks/v18/native.py
 python3 -B benchmarks/v18/tuning.py
 python3 -B benchmarks/v18/rotation.py

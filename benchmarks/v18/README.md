@@ -1,6 +1,6 @@
 # ABTO 0.1.3 Beta performance report
 
-[Traffic summary](TRAFFIC.md) · [Signed artifact checks](RELEASE-CHECKS.md) · [Download the report](https://github.com/weidakuang/ABTO/releases/download/v0.1.3-beta/ABTO-0.1.3-beta-traffic.pdf)
+[Four-way study at 256 chunks](../four-way/README.md) · [Traffic summary](TRAFFIC.md) · [Signed artifact checks](RELEASE-CHECKS.md) · [Download the report](https://github.com/weidakuang/ABTO/releases/download/v0.1.3-beta/ABTO-0.1.3-beta-traffic.pdf)
 
 **Scope.** Protocol 18 (P18) ships in the beta. The performance measurements come from instrumented development builds. The signed release files were checked separately. Protocol 17 (P17) was an earlier installation and cache experiment. Its single-machine and reconnect figures are historical. The performance targets remain unmet. This beta is available for testing.
 
