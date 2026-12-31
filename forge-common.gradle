@@ -35,20 +35,6 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-parameters', '-Xmaxerrs', '100']
 }
-def authorityPin = providers.gradleProperty('abtoAuthorityPublicFile').map { rootProject.file(it) }.getOrElse(rootProject.file('.private/authority/verification.der'))
-def authorityOut = layout.buildDirectory.file('generated/authority/abto-service.spki')
-tasks.register('generateAuthorityPin') {
-    inputs.property('publicVerifier',providers.provider { authorityPin.exists() ? authorityPin.bytes.encodeHex().toString() : '' })
-    outputs.file(authorityOut)
-    doLast {
-        def pub = authorityPin.exists() ? authorityPin.bytes : new byte[0]
-        if (pub.length != 0 && pub.length != 44) throw new GradleException('Invalid public authority verifier')
-        authorityOut.get().asFile.parentFile.mkdirs()
-        authorityOut.get().asFile.bytes = pub
-    }
-}
-sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/authority'))
-tasks.named('processResources') { dependsOn 'generateAuthorityPin' }
 tasks.named('jar') {
     archiveBaseName = "ABTO-${project.name}"
     preserveFileTimestamps = false

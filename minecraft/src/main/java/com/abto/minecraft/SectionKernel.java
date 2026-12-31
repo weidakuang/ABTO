@@ -50,6 +50,16 @@ public final class SectionKernel {
         for(int y=15;y>=0;y--)for(int x=0;x<16;x++){
             double u=x*.0625,v=y*.0625;
             double a=edge(0,u,v),b=edge(4,u,v),c=edge(8,u,v),d=edge(12,u,v);
+            if(field==null&&c>=-1000000&&c<0){
+                double last=Mth.lerp(15*.0625,c,d);
+                if(last>=-1000000&&last<0){
+                    for(int z=0;z<16;z++){
+                        double raw=Mth.clamp(Mth.lerp(z*.0625,a,b),-1,1);
+                        values[index++]=(raw*.5-raw*raw*raw/24)+0.0;
+                    }
+                    continue;
+                }
+            }
             double h=edge(16,u,v),j=edge(20,u,v),p=edge(24,u,v),q=edge(28,u,v),r=edge(32,u,v),s=edge(36,u,v);
             for(int z=0;z<16;z++){
                 double t=z*.0625,raw=Mth.clamp(Mth.lerp(t,a,b),-1,1);

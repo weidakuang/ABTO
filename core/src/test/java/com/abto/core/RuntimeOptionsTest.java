@@ -16,6 +16,13 @@ class RuntimeOptionsTest {
         assertEquals(4,options.generationThreads());assertEquals(2,options.codecThreads());assertEquals(2,options.ioThreads());
         assertEquals(3000,options.candidateWaitMillis());
         assertEquals(16,options.transferWindow());
+        assertEquals(8,ServerLoadPolicy.baselineCapacity(options.transferWindow()));
+        assertEquals(8,ServerLoadPolicy.baselineCapacity(1));
+        assertEquals(24,ServerLoadPolicy.baselineCapacity(24));
+        assertEquals(32,ServerLoadPolicy.baselineCapacity(48));
+        assertEquals(32,ServerLoadPolicy.baselineCapacity(64));
+        assertThrows(IllegalArgumentException.class,()->ServerLoadPolicy.baselineCapacity(0));
+        assertThrows(IllegalArgumentException.class,()->ServerLoadPolicy.baselineCapacity(65));
         assertTrue(Files.isRegularFile(file));
         var values=new Properties();try(var reader=Files.newBufferedReader(file)){values.load(reader);}
         assertEquals("auto",values.getProperty("server-generation-ceiling"));

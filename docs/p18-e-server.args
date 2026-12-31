@@ -1,0 +1,9 @@
+-Dabto.generationThreads=5
+-XX:Tier4InvocationThreshold=20000
+-XX:Tier4MinInvocationThreshold=2400
+-XX:Tier4CompileThreshold=60000
+-XX:Tier4BackEdgeThreshold=160000
+-XX:+UseCompactObjectHeaders
+-Dabto.server.generationCeiling=4
+-Dabto.transferWindow=48
+-XX:CICompilerCount=4

@@ -7,10 +7,12 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /** Bounded, authenticated ordering hints. The server independently checks tracking permissions. */
-public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
-    public static final int MAX_POSITIONS=256,MAX_BYTES=8+4+256+4+8*MAX_POSITIONS+32;
+public record ChunkDemand(long sequence,String dimension,List<Long> positions,Set<Long> cached) {
+    public ChunkDemand(long sequence,String dimension,List<Long> positions){this(sequence,dimension,positions,Set.of());}
+    public static final int MAX_POSITIONS=256,MAX_BYTES=8+4+256+4+8*MAX_POSITIONS+32+MAX_POSITIONS/8;
     public ChunkDemand {
-        positions=List.copyOf(positions);
+        positions=List.copyOf(positions);cached=Set.copyOf(cached);
+        if(!cached.isEmpty()&&!new HashSet<>(positions).containsAll(cached))throw new IllegalArgumentException("cache hint outside demand");
         if(sequence<=0||dimension.isEmpty()||dimension.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>256||positions.size()>MAX_POSITIONS
             ||new HashSet<>(positions).size()!=positions.size())throw new IllegalArgumentException("chunk demand");
     }
@@ -64,7 +66,7 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
         }
         int length=at;
         byte[] encoded=Binary.write(out->{
-            out.writeLong(sequence);Binary.string(out,dimension);
+            out.writeLong(cached.isEmpty()?sequence:-sequence);Binary.string(out,dimension);
             out.writeInt(-MAX_POSITIONS-count);out.writeInt(centerX);out.writeInt(centerZ);out.write(runs,0,length);
         });
         return signed(config,encoded);
@@ -79,7 +81,7 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
         return true;
     }
     private byte[] payload(){return Binary.write(out->{
-        out.writeLong(sequence);Binary.string(out,dimension);
+        out.writeLong(cached.isEmpty()?sequence:-sequence);Binary.string(out,dimension);
         boolean small=relative();
         out.writeInt(small?-positions.size():positions.size());
         if(!small){for(long p:positions)out.writeLong(p);return;}
@@ -99,7 +101,15 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
         }catch(GeneralSecurityException e){throw new IllegalStateException(e);}
     }
     public byte[] encode(Protocol.Config config){return signed(config,payload());}
-    private static byte[] signed(Protocol.Config config,byte[] payload){return Binary.write(out->{out.write(payload);out.write(mac(config,payload));});}
+    private byte[] signed(Protocol.Config config,byte[] payload){
+        if(!cached.isEmpty()){
+            int offset=payload.length;
+            payload=Arrays.copyOf(payload,offset+(positions.size()+7)/8);
+            for(int j=0;j<positions.size();j++)if(cached.contains(positions.get(j)))payload[offset+j/8]|=(byte)(1<<(j%8));
+        }
+        byte[] message=payload;
+        return Binary.write(out->{out.write(message);out.write(mac(config,message));});
+    }
     public static ChunkDemand decode(Protocol.Config config,byte[] bytes)throws IOException {
         if(bytes.length<48||bytes.length>MAX_BYTES)throw new IOException("chunk demand size");
         var payload=Arrays.copyOf(bytes,bytes.length-32);
@@ -131,7 +141,16 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
                 positions.add((x&0xffffffffL)|(z<<32));
             }
         }else for(int i=0;i<count;i++)positions.add(in.readLong());
+        Set<Long> hints=Set.of();
+        if(sequence<0){
+            sequence=-sequence;
+            byte[] flags=new byte[(count+7)/8];in.readFully(flags);
+            var bits=BitSet.valueOf(flags);
+            if(bits.isEmpty()||bits.length()>count)throw new IOException("invalid cache mask");
+            hints=new HashSet<>();
+            for(int k=bits.nextSetBit(0);k>=0;k=bits.nextSetBit(k+1))hints.add(positions.get(k));
+        }
         Binary.end(in);
-        try{return new ChunkDemand(sequence,dimension,positions);}catch(IllegalArgumentException e){throw new IOException("invalid demand",e);}
+        try{return new ChunkDemand(sequence,dimension,positions,hints);}catch(IllegalArgumentException e){throw new IOException("invalid demand",e);}
     }
 }

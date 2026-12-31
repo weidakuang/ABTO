@@ -12,6 +12,8 @@ os.environ.pop("OPENAI_API_KEY",None)
 
 root = pathlib.Path(__file__).resolve().parents[1]
 jdk = pathlib.Path(os.environ['JAVA_HOME']) / 'bin'
+protocol_text = (root/'core/src/main/java/com/abto/core/Protocol.java').read_text()
+protocol_version, = re.findall(r'(?m)^\s*public static final int VERSION\s*=\s*([0-9]+)\s*;', protocol_text)
 version, = re.findall(r"(?m)^\s*version\s*=\s*'([0-9A-Za-z.+-]+)'\s*$", (root/'build.gradle').read_text())
 for side in ('client', 'server'):
     metadata = (root/side/'src/main/resources/META-INF/mods.toml').read_text()
@@ -44,17 +46,11 @@ def identity(directory):
         if not pin.exists():shutil.copyfile(temp,pin)
     return store,env
 
-public=pathlib.Path(os.environ.get('ABTO_AUTHORITY_DIR',private/'authority')).expanduser().resolve()/'verification.der'
-if not public.is_file() or public.stat().st_size!=44:raise ValueError("Provision the service identity first")
-authority=public.read_bytes().hex()
-if not (private/'public-pin.txt').exists() or not args.protected:identity(private)
 key_dir=(args.signing_dir or private/'signing').resolve()
 if key_dir==private.resolve() or (key_dir.is_relative_to(root) and not key_dir.is_relative_to(private)):raise ValueError('Keep signing keys outside source files')
 if args.signing_dir and not (key_dir/'development.p12').is_file():raise ValueError('Expected existing application signing key')
 store,env=identity(key_dir)
 signer=(key_dir/'public-pin.txt').read_text().strip()
-server_pin=(private/'public-pin.txt').read_text().strip()
-if not re.fullmatch('[a-fA-F0-9]{64}',server_pin) or signer.lower()==server_pin.lower():raise RuntimeError('Independent transport identity required')
 workspace=tempfile.TemporaryDirectory(prefix='abto-release-')
 checkout=pathlib.Path(workspace.name)/'source'
 shutil.copytree(root,checkout,ignore=shutil.ignore_patterns('.gradle','build','run','.private','.git','maintenance','__pycache__'))
@@ -80,15 +76,14 @@ if args.protected:
     code=guard.read_text()
     assert code.count('String SIGNER="";')==1
     code=code.replace('public static final boolean DEVELOPMENT=true;', 'public static final boolean DEVELOPMENT=false;')
-    code=code.replace('String SERVICE="";','String SERVICE="'+authority+'";').replace('String TRANSPORT="";','String TRANSPORT="'+server_pin+'";')
     guard.write_text(code.replace('String SIGNER="";','String SIGNER="'+signer+'";'))
 subprocess.run([str(checkout/'gradlew'),'-p',str(checkout),'verify','dist',':server:obfuscate',':client:obfuscate',':core:testObfuscated',
-                '-PabtoAuthorityPublicFile='+str(public),'-PabtoPinFile='+str(private/'public-pin.txt'),'--console=plain',*(['--offline'] if args.offline else [])],check=True)
+                '--console=plain',*(['--offline'] if args.offline else [])],check=True)
 release=root/'build'/('protected-development' if args.protected else 'development-release')
 release.mkdir(parents=True, exist_ok=True)
 status = 'BETA' if version.endswith('-beta') else 'DEVELOPMENT'
 manifest = {'version':version,'status':status+'; not production acceptance', 'minecraft':'26.2', 'forge':'65.1.3', 'java':25,
-            'authoritySpkiSha256':hashlib.sha256(public.read_bytes()).hexdigest(),'serverSpkiSha256':server_pin,'signerSpkiSha256':signer,'restricted':args.protected, 'files':{}}
+            'serverIdentity':'per-server-tofu','protocol':int(protocol_version),'signerSpkiSha256':signer,'restricted':args.protected, 'files':{}}
 for side in ('client','server'):
     source = checkout/side/'build'/'obfuscated'/f'ABTO-{side}-{version}.jar'
     verify_mixin_initializers(source, os.environ['JAVA_HOME'])
@@ -108,10 +103,7 @@ for side in ('client','server'):
         assert not any(any(test in n for test in ('TransferRegressionTest','ManifestTransferTest','EarlyGenerationTest','StrictTransferTest','AuthorityResidencyTest')) for n in names), 'authority test in release'
         forbidden = 'com/abto/server/' if side=='client' else 'com/abto/client/'
         assert not any(n.startswith(forbidden) for n in names), 'wrong side code in jar'
-        assert jar.read('abto-service.spki')==public.read_bytes()
-        if args.protected:
-            anchor=jar.read('com/abto/minecraft/Distribution.class')
-            assert server_pin.encode() in anchor and authority.encode() in anchor
+        assert {'abto-service.spki','abto-server.spki.sha256'}.isdisjoint(names)
         if side=='client':
             assert not any(n.startswith(('data/abto/worldgen/world_preset/', 'com/abto/minecraft/AuthorityChanges','com/abto/minecraft/AuthorityDescriptor')) for n in names)
             for component in ('AuthorityIssuer','GenerationBudget','GenerationGovernor','FrontierPolicy','ServerLoadPolicy','Transfer','InFlight'):
@@ -121,7 +113,6 @@ for side in ('client','server'):
             assert 'com/abto/core/ServerIdentity.class' not in names
             assert 'com/abto/core/WorkCredits.class' not in names
             assert not any(n.startswith('com/abto/core/OwnerMailbox') for n in names)
-            assert jar.read('abto-server.spki.sha256').decode().strip()==manifest['serverSpkiSha256']
     with zipfile.ZipFile(source) as archive:
         embedded=signer.encode() in archive.read("com/abto/minecraft/Distribution.class")
         assert embedded==args.protected,"distribution seal profile mismatch"

@@ -21,7 +21,7 @@ public final class ServerRuntime {
     private static SSLContext identity;
     private static AuthorityIssuer issuer;
     static void deliverConfig(TlsPipe pipe,ServiceProof.Phase phase,byte[] challenge,byte[] bytes){
-        var sealed=issuer.seal(phase,challenge,bytes);
+        var sealed=issuer.present(phase,challenge,bytes);
         try{pipe.send(new Frames.Message(Frames.CONFIG,0,sealed));}
         finally{Arrays.fill(sealed,(byte)0);}
     }
@@ -29,8 +29,7 @@ public final class ServerRuntime {
     private static AuthorityResidency residency;
     private static GenerationGovernor governor;
     private static com.abto.minecraft.generation.MemoryGeneration generation;
-    private static final int BASELINE_LIMIT=8;
-    private static Semaphore generationSlots=new Semaphore(BASELINE_LIMIT);
+    private static Semaphore generationSlots=new Semaphore(8);
     private static CompletableFuture<Void> generationStopped=CompletableFuture.completedFuture(null);
     static com.abto.minecraft.generation.MemoryGeneration baselineGeneration(){
         if(generation==null)generation=new com.abto.minecraft.generation.MemoryGeneration(com.abto.minecraft.AuthorityDescriptor.of(server),server,true,true);
@@ -75,24 +74,22 @@ public final class ServerRuntime {
         return owner.usesAuthentication()&&owner.getPlayerList().getWhiteList().isWhiteListed(account);
     }
     public static void start(MinecraftServer current) {
-        generationStopped=CompletableFuture.completedFuture(null);generationSlots=new Semaphore(BASELINE_LIMIT);server=current;world=UUID.randomUUID();pools=new WorkPools("server");
+        generationStopped=CompletableFuture.completedFuture(null);generationSlots=new Semaphore(com.abto.core.ServerLoadPolicy.baselineCapacity(AbtoConfig.options().transferWindow()));server=current;world=UUID.randomUUID();pools=new WorkPools("server");
         governor=com.abto.server.DedicatedSettings.limits().adaptive()?new GenerationGovernor(AbtoConfig.options().generationThreads(),com.abto.server.DedicatedSettings.limits().targetMspt()):null;
         GeneratedBaselines.start();
         com.mojang.logging.LogUtils.getLogger().info("ABTO strict send priority: {}",StrictTransfers.priorityMode());
         residency=new AuthorityResidency(current);OrderedGeneration.decoratedObserver(residency::retain);
         // Native GameTestServer has no listener or player login surface.
         if(current instanceof net.minecraft.gametest.framework.GameTestServer)return;
-        char[] password=System.getenv().getOrDefault("ABTO_KEYSTORE_PASSWORD","").toCharArray();
         try {
             if(!AbtoConfig.options().localGeneration()||!GenerationDescriptor.supported(current)||!GenerationDescriptor.ordered(com.abto.minecraft.AuthorityDescriptor.of(current)))
                 throw new IllegalStateException("ABTO strict build requires local-generation=true, supported packs, and a NEW world with level-type=abto:ordered_v1 (or abto:ordered_v2 / abto:ordered_v3 / abto:ordered_v4 / abto:ordered_v5); existing worlds are not converted");
-            if(password.length==0)throw new IllegalStateException("ABTO_KEYSTORE_PASSWORD is required");
-            var store=Path.of(System.getProperty("abto.keystore","config/abto/server.p12"));
-            issuer=AuthorityIssuer.load(Path.of(System.getProperty("abto.authorityKey",store.resolveSibling("authority.pk8").toString())),Distribution.authority());
-            identity=ServerIdentity.load(store,password);
             if(!current.usesAuthentication())throw new IllegalStateException("ABTO requires online-mode=true");
+            var deployment=ServerIdentity.start(Path.of("config/abto"));
+            issuer=deployment.issuer();identity=deployment.context();
+            com.mojang.logging.LogUtils.getLogger().info("ABTO public fingerprints (TLS, service) {}",deployment.pins().strip().replace('\n',' '));
         } catch(Exception e){pools.close();throw new IllegalStateException("ABTO identity initialization failed",e);}
-        finally {Arrays.fill(password,'\0');}
+
     }
     public static void join(ServerPlayer player) {
         var connection=player.connection.getConnection();
@@ -162,7 +159,7 @@ public final class ServerRuntime {
         OrderedGeneration.decoratedObserver(null);
         if(residency!=null){residency.close();residency=null;}
         // Mark sessions closed before cancellation invokes completion callbacks on this owner.
-        sessions.values().forEach(s->{s.close();ServerTransfers.clear(s);});sessions.clear();
+        sessions.values().forEach(s->{s.close();ServerTransfers.clear(s);});sessions.clear();StrictTransfers.cache.clear();
         if(generation!=null){generation.close();generationStopped=generation.terminated();generation=null;}
         // Shutdown is a lifecycle boundary: pump pending stages before vanilla removes tickets.
         if(server!=null)server.managedBlock(()->C2meGeneration.inFlight(server)==0);
@@ -178,7 +175,7 @@ public final class ServerRuntime {
         Protocol.Config config;boolean ready,localGeneration,generationEligible,modernClient;volatile boolean closed;
         final WorkCredits credits;
         final WorkCredits transfers=new WorkCredits(Protocol.MAX_CANDIDATE_WINDOW);
-        long demandSequence;String demandDimension="";final Map<Long,Integer> demand=new HashMap<>();
+        Set<Long> cacheHints=Set.of();long demandSequence;String demandDimension="";final Map<Long,Integer> demand=new HashMap<>();
         final GenerationBudget budget=new GenerationBudget(AbtoConfig.options().candidateWaitMillis());
         final java.util.concurrent.atomic.AtomicBoolean closeOnce=new java.util.concurrent.atomic.AtomicBoolean();
         final Map<Long,ServerTransfers.Pending> pending=new HashMap<>();long nextRequest;
@@ -241,7 +238,7 @@ public final class ServerRuntime {
         }
         void fail(Throwable error) {
             com.mojang.logging.LogUtils.getLogger().error("ABTO server session failed",error);
-            String category=error instanceof StrictTransfers.GenerationMismatch?"ABTO-GENERATION-MISMATCH: generated terrain does not match current world":"ABTO: authentication/protocol failed";
+            String category=error instanceof StrictTransfers.GenerationMismatch?"ABTO: verified full chunk recovery failed":"ABTO: authentication/protocol failed";
             close();connection.disconnect(Component.literal(category));
         }
         @Override public void close(){if(!closeOnce.compareAndSet(false,true))return;closed=true;ready=false;tls.close();inbound.close();if(config!=null)config.destroy();}

@@ -96,7 +96,7 @@ public final class StrictTransferTest {
                     var comparison=com.abto.gametest.DeterminismAuditTest.compare(initial[0].baseline,candidate.join(),level.registryAccess(),level.getMinSectionY(),level.getSectionsCount());
                     System.out.println("ABTO_STRICT_BASELINE_FIELDS "+new com.google.gson.Gson().toJson(comparison));
                     check(Boolean.TRUE.equals(comparison.get("equal")),"independent pristine baselines differ");
-                    check(captured!=null,"test capture hook missing");
+                    captured=Snapshot.decode(initial[0].authority.encode());
                     var player=session[0].player;
                     var chunk=level.getChunkSource().chunkMap.getChunkToSend(pos.pack());
                     check(chunk!=null&&initial[0].captured,"capture must precede simulation changes");
@@ -199,21 +199,95 @@ public final class StrictTransferTest {
                     StrictTransfers.message(s,new Frames.Message(Frames.RELEASE,p.id,new byte[0]));
                     check(s.transfers.size()==0&&s.credits.size()==0,"final release leaked transfer capacity");
                     System.out.println("ABTO_DEMAND_ADMISSION_PASS requested_only=true tracked_only=true stale_ignored=true split_credits=true duplicate_release=true");
-                    if(Boolean.getBoolean("abto.auditRebuildBaseline")){
-                        long accepts=wire.stream().filter(v->v instanceof Frames.Message m&&m.type()==Frames.ACCEPT).count();
-                        var invalid=new StrictTransfers.Initial(level,pos.pack());invalid.id=++s.nextRequest;
-                        invalid.context=Protocol.offer(s.config,invalid.id,"minecraft:overworld",X,Z,0,Proof.randomKey());
-                        invalid.baseline=candidate.join();invalid.authority=captured;invalid.isolatedBaseline=true;
-                        s.initials.put(pos.pack(),invalid);s.offeredById.put(invalid.id,invalid);byte[] incorrect=new byte[32];
-                        StrictTransfers.message(s,new Frames.Message(Frames.PROOF,invalid.id,new Protocol.Attestation(incorrect,Proof.create(s.config.key(),invalid.context,incorrect)).encode()));
-                        check(s.closed&&wire.stream().filter(v->v instanceof Frames.Message m&&m.type()==Frames.ACCEPT).count()==accepts,"independent mismatch was permitted");
-                        System.out.println("ABTO_INDEPENDENT_MISMATCH_REJECTED valid_hmac=true accepted=false full=0");
+                    var cached=add(s,level,pos,0);
+                    cached.deferredBaseline=true;
+                    attest(s,cached,Frames.CACHE_PROOF,captured.digest());
+                    check(cached.matched&&cached.generation==null&&!cached.rebuildBaseline,"cache hit generated or not authenticated");
+                    StrictTransfers.remove(s,cached,false);
+                    var stale=add(s,level,pos,0);
+                    stale.deferredBaseline=true;
+                    var nonce=stale.context.challenge();
+                    attest(s,stale,Frames.CACHE_PROOF,new byte[32]);
+                    check(!stale.matched&&stale.rebuildBaseline&&!Arrays.equals(nonce,stale.context.challenge()),"stale cache accepted");
+                    check(wire.getLast() instanceof Frames.Message retry&&retry.type()==Frames.REGENERATE,"no stale refresh");
+                    StrictTransfers.remove(s,stale,false);
+                    System.out.println("ABTO_CACHE_PASS exact=true stale_rechallenged=true");
+                    var early=add(s,level,pos,0);
+                    early.authority=null;early.deferredBaseline=true;
+                    var tag=Proof.create(s.config.key(),early.context,captured.digest());
+                    var shortProof=new Frames.Message(Frames.EXPECTED_PROOF,early.id,tag);
+                    StrictTransfers.message(s,shortProof);StrictTransfers.message(s,shortProof);
+                    check(early.rebuildBaseline&&!early.matched&&early.proof==null,"pending tag released before capture");
+                    early.authority=captured;StrictTransfers.compare(s,early);
+                    check(!early.matched&&!early.detailRequested,"pending baseline treated as mismatch");
+                    early.baseline=captured;StrictTransfers.compare(s,early);
+                    check(early.matched&&early.pendingTag==null&&captured.hasDigest(early.proof),"delayed compact proof lost");
+                    StrictTransfers.remove(s,early,false);
+                    var correction=add(s,level,pos,1);correction.target=captured.digest();
+                    StrictTransfers.message(s,new Frames.Message(Frames.EXPECTED_PROOF,correction.id,Proof.create(s.config.key(),correction.context,correction.target)));
+                    check(correction.matched,"corrected compact proof refused");
+                    StrictTransfers.remove(s,correction,false);
+                    var mismatch=add(s,level,pos,0);initial[0]=mismatch;
+                    mismatch.baseline=candidate.join();mismatch.isolatedBaseline=true;
+                    var invalid=new Frames.Message(Frames.EXPECTED_PROOF,mismatch.id,new byte[31]);
+                    try{StrictTransfers.message(s,invalid);throw new AssertionError("short tag accepted");}
+                    catch(IllegalStateException expected){check(mismatch.pendingTag==null,"invalid tag retained");}
+                    var another=Proof.create(s.config.key(),mismatch.context,new byte[32]);
+                    var different=new Frames.Message(Frames.EXPECTED_PROOF,mismatch.id,another);
+                    StrictTransfers.message(s,different);StrictTransfers.message(s,different);StrictTransfers.compare(s,mismatch);
+                    check(mismatch.detailRequested&&!mismatch.matched&&wire.stream().filter(v->v instanceof Frames.Message m&&m.request()==mismatch.id&&m.type()==Frames.PROOF_DETAIL).count()==1,"missing or repeated detail request");
+                    try{attest(s,mismatch,Frames.PROOF,candidate.join().digest());throw new AssertionError("switched proof accepted");}
+                    catch(IllegalStateException expected){check(!mismatch.matched&&mismatch.detailRequested,"detail state lost");}
+                    attest(s,mismatch,Frames.PROOF,new byte[32]);
+                    check(!s.closed&&!initial[0].matched&&initial[0].context.revision()==Recovery.REVISION,"no recovery after independent mismatch");
+                    System.out.println("ABTO_INDEPENDENT_MISMATCH_REJECTED valid_hmac=true accepted=false recovery=true");
+                    stage[0]=4;return;
+                }
+                if(stage[0]>=4){
+                    if(p.preparing)return;
+                    check(!p.matched&&!s.closed&&p.context.revision()==2,"recovery not pending");
+                    check(wire.stream().noneMatch(v->v instanceof Frames.Message m&&m.request()==p.id&&m.type()==Frames.ACCEPT),"premature acceptance");
+                    var frame=wire.stream().filter(v->v instanceof Frames.Message m&&m.type()==Frames.RECOVER&&m.request()==p.id)
+                        .map(v->(Frames.Message)v).findFirst().orElseThrow();
+                    var ctx=Recovery.context(s.config,p.id,p.previousContext,frame.body());
+                    var full=Recovery.decode(frame.body());
+                    check(Arrays.equals(ctx.encode(),p.context.encode())&&captured.sameContent(full),"recovery changed the frozen snapshot");
+                    ChunkSnapshots.packet(full,level.registryAccess(),X,Z,level.getMinSectionY(),level.getSectionsCount());
+                    if(stage[0]==7){
+                        attest(s,p,Frames.PROOF,new byte[32]);
+                        check(s.closed&&!p.matched,"second mismatch accepted or retried");
+                        check(wire.stream().filter(v->v instanceof Frames.Message m&&m.type()==Frames.RECOVER&&m.request()==p.id).count()==1,"unbounded recovery");
+                    }else{
+                        attest(s,p,Frames.PROOF,full.digest());
+                        check(p.matched,"correct recovery proof refused");
+                        StrictTransfers.remove(s,p,false);
+                        int next=++stage[0];
+                        var item=add(s,level,pos,next==5?1:0);initial[0]=item;
+                        if(next==5){item.target=captured.digest();attest(s,item,Frames.PROOF,new byte[32]);}
+                        else if(next==6){
+                            item.authority=null;
+                            StrictTransfers.message(s,new Frames.Message(Frames.REQUEST_FULL,item.id,new byte[0]));
+                            check(!item.matched&&item.requestedFull&&item.context.revision()==0,"premature full");
+                            item.authority=captured;StrictTransfers.compare(s,item);
+                        }else{item.baselineUnavailable=true;attest(s,item,Frames.PROOF,new byte[32]);}
+                        return;
                     }
+                    System.out.println("ABTO_VERIFIED_RECOVERY_PASS isolated=true correction=true local_failure=true bounded_retry=true");
                     System.out.println("ABTO_STRICT_TRANSFER_PASS full=0 delta=0 hmac=true snapshot_frozen=true native_updates_ordered=true queue_released=true");
                     finished[0]=true;sessions().remove(connection);ServerTransfers.clear(s);s.close();engine.close();release(level,hold);test.succeed();
                 }
             }catch(Throwable error){finished[0]=true;try{sessions().remove(connection);}catch(Exception ignored){}if(session[0]!=null){ServerTransfers.clear(session[0]);session[0].close();}engine.close();release(level,hold);error.printStackTrace();test.fail("strict initial integration: "+error);}
         });
+    }
+    private static StrictTransfers.Initial add(ServerRuntime.Session s,ServerLevel level,ChunkPos pos,int revision){
+        var item=new StrictTransfers.Initial(level,pos.pack());item.id=++s.nextRequest;
+        item.context=Protocol.offer(s.config,item.id,"minecraft:overworld",X,Z,revision,Proof.randomKey());
+        item.captured=true;item.authority=captured;item.offeredAt=System.nanoTime();
+        s.initials.put(pos.pack(),item);s.offeredById.put(item.id,item);
+        return item;
+    }
+    private static void attest(ServerRuntime.Session s,StrictTransfers.Initial item,int type,byte[] digest)throws Exception{
+        StrictTransfers.message(s,new Frames.Message(type,item.id,new Protocol.Attestation(digest,Proof.create(s.config.key(),item.context,digest)).encode()));
     }
     private static void release(ServerLevel level,TicketType hold){var access=(com.abto.minecraft.mixin.GenerationRequests)level.getChunkSource();for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)access.abto$tickets().removeTicket(new Ticket(hold,32),new ChunkPos(X+dx,Z+dz));}
     @SuppressWarnings("unchecked") private static Map<Connection,ServerRuntime.Session> sessions()throws Exception {var field=ServerRuntime.class.getDeclaredField("sessions");field.setAccessible(true);return (Map<Connection,ServerRuntime.Session>)field.get(null);}

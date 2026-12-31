@@ -12,6 +12,7 @@
     "ClientLifecycleMixin",
     "LevelLoadTrackerMixin",
     "ConfigurationProfileAccessor",
+    "ServerDataAccessor",
     "ConfigurationReadyMixin"
   ]
 }

@@ -4,20 +4,6 @@ sourceSets.main.java.exclude('com/abto/core/ServerIdentity.java','com/abto/core/
     'com/abto/core/AuthorityIssuer.java','com/abto/core/FrontierPolicy.java','com/abto/core/GenerationGovernor.java',
     'com/abto/core/GenerationBudget.java','com/abto/core/ServerLoadPolicy.java','com/abto/core/Transfer.java','com/abto/core/InFlight.java')
 sourceSets.main.resources.exclude('data/abto/worldgen/world_preset/**')
-def pinInput = providers.gradleProperty('abtoPinFile').map { rootProject.file(it) }.getOrElse(rootProject.file('.private/public-pin.txt'))
-def pinOutput = layout.buildDirectory.file('generated/identity/abto-server.spki.sha256')
-tasks.register('generateServerPin') {
-    inputs.property('pinValue', providers.provider { pinInput.exists() ? pinInput.text.trim() : 'UNPROVISIONED' })
-    outputs.file(pinOutput)
-    doLast {
-        def pin = pinInput.exists() ? pinInput.text.trim() : 'UNPROVISIONED'
-        if(pin != 'UNPROVISIONED' && !(pin ==~ /[0-9a-fA-F]{64}/)) throw new GradleException('Invalid SHA-256 SPKI pin')
-        pinOutput.get().asFile.parentFile.mkdirs()
-        pinOutput.get().asFile.text = pin + '\n'
-    }
-}
-sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/identity'))
-tasks.named('processResources') { dependsOn 'generateServerPin' }
 minecraft.runs {
     register('client') {
         if(System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('mac'))jvmArgs '-XstartOnFirstThread'

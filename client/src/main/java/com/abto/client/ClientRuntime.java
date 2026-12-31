@@ -99,10 +99,12 @@ public final class ClientRuntime {
         if(session!=null)session.close();
         session=null;
         try {C2meGeneration.start();session=new Session(connection);session.tls.start();}
-        catch(Exception e){C2meGeneration.stop();connection.disconnect(Component.literal("ABTO: trusted server key is missing or invalid"));}
+        catch(Exception e){C2meGeneration.stop();connection.disconnect(Component.literal("ABTO: cannot read the server address or trust record. Check config/abto/trusted-servers."));}
     }
     private static final class Session implements AutoCloseable {
         final Connection connection;final WorkPools pools=new WorkPools("client");final TlsPipe tls;
+        static final VerifiedCache cache=new VerifiedCache(1536,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
+        final EndpointTrust trust;
         final ServiceProof.Challenge challenge;
         final long authDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(30);
         void authorize(){tls.send(challenge.request());}
@@ -146,7 +148,7 @@ public final class ClientRuntime {
             if(generation!=null)generation.prioritize(dimension,positions,center.x(),center.z());
             if(dimension.equals(demandDimension)&&positions.equals(lastDemand)&&now<demandRefreshAt)return;
             demandRefreshAt=now+TimeUnit.SECONDS.toNanos(1);demandDimension=dimension;lastDemand=positions;
-            control(new Frames.Message(Frames.DEMAND,0,new ChunkDemand(++demandSequence,dimension,positions).encodeAround(config,center.x(),center.z())));
+            control(new Frames.Message(Frames.DEMAND,0,new ChunkDemand(++demandSequence,dimension,positions,cache.hints(dimension,positions)).encodeAround(config,center.x(),center.z())));
         }
         final Map<Long,List<NativeUpdates.Copy>> nativeUpdates=new HashMap<>();int updateBytes,updateCount;
         void clearUpdates(long position){var updates=nativeUpdates.remove(position);if(updates!=null){updateCount-=updates.size();for(var update:updates)updateBytes-=update.bytes();}}
@@ -161,7 +163,7 @@ public final class ClientRuntime {
         private static final class Candidate {
             final Proof.Context context;final long started=System.nanoTime();Snapshot snapshot;
             final Lease lease;ChunkSnapshots.Installable generated;
-            boolean manifestSent,accepted;byte[] initialUpdatesCommitment;
+            boolean manifestSent,accepted,cached,requestedFull;byte[] initialUpdatesCommitment,pendingTag;
             boolean previewAllowed,previewed;
             net.minecraft.client.multiplayer.ClientLevel previewLevel;
             net.minecraft.world.level.chunk.LevelChunk previewChunk;
@@ -217,6 +219,7 @@ public final class ClientRuntime {
             // Packet ownership, native light/load events and queued updates retain their order.
             if(!candidate.previewed)localPacket(candidate.packet);
             replayUpdates(new net.minecraft.world.level.ChunkPos(candidate.context.x(),candidate.context.z()).pack());
+            if(strict)cache.remember(candidate.context,candidate.snapshot);
             retire(candidate,ClientWork.CONFIRMED,false);
             Measurements.candidate("installed",candidate.started);
             Measurements.journey(candidate.context,"client_installed");
@@ -251,7 +254,7 @@ public final class ClientRuntime {
         Session(Connection connection)throws Exception {
             this.connection=connection;
             javax.net.ssl.SSLContext identity;
-            try{identity=ClientPrewarm.identity();challenge=new ServiceProof.Challenge(ServiceProof.Phase.PLAY,Distribution.authority());}catch(Exception e){pools.close();throw e;}
+            try{trust=ClientPrewarm.endpoint(connection);identity=TlsContexts.endpoint(trust);challenge=new ServiceProof.Challenge(ServiceProof.Phase.PLAY);}catch(Exception e){pools.close();throw e;}
             tls=new TlsPipe(identity,true,pools.io,b->AbtoNetwork.send(connection,b),m->{
                 var listener=connection.getPacketListener();
                 if(!(listener instanceof net.minecraft.network.protocol.game.ClientGamePacketListener game))throw new IllegalStateException("TLS outside play state");
@@ -277,6 +280,8 @@ public final class ClientRuntime {
             boolean compatible=AbtoConfig.options().localGeneration()&&!config.generator().equals("{}")
                 &&C2meGeneration.compatible()&&MessageDigest.isEqual(config.fingerprint(),GenerationDescriptor.fingerprint(config.generator()));
             if(strict&&!compatible)throw new IllegalStateException("ABTO strict generator unavailable/incompatible");
+            ClientPrewarm.confirm(trust,challenge);
+            if(strict)cache.bind(trust.scope(),config);
             if(compatible){generation=ClientPrewarm.take(connection,config);if(generation==null)generation=new MemoryGeneration(config.generator(),Minecraft.getInstance(),strict,strict);}
             var bound=config;
             config=new Protocol.Config(bound.session(),bound.player(),bound.world(),bound.key(),bound.fingerprint(),"");
@@ -290,6 +295,78 @@ public final class ClientRuntime {
                 generationReady=true;requestChunks();
             }));
         }
+        void prove(Candidate candidate,int type){
+            byte[] digest=candidate.snapshot.digest();
+            byte[] tag=Proof.create(config.key(),candidate.context,digest);
+            if(strict&&type==Frames.PROOF&&candidate.context.revision()<Recovery.REVISION){
+                candidate.pendingTag=tag;
+                control(new Frames.Message(Frames.EXPECTED_PROOF,candidate.context.request(),tag));
+            }else control(new Frames.Message(type,candidate.context.request(),new Protocol.Attestation(digest,tag).encode()));
+        }
+        void requestFull(Candidate candidate){
+            if(candidate.requestedFull||candidate.accepted||candidate.context.revision()>=Recovery.REVISION)throw new IllegalStateException("invalid recovery request");
+            candidate.requestedFull=true;
+            control(new Frames.Message(Frames.REQUEST_FULL,candidate.context.request(),new byte[0]));
+            Measurements.pipeline("full_requested",candidate.started);
+        }
+        void generate(Candidate candidate,net.minecraft.client.multiplayer.ClientLevel level){
+            var minecraft=Minecraft.getInstance();var context=candidate.context;
+            try{
+                int min=level.getMinSectionY(),sections=level.getSectionsCount();var registries=level.registryAccess();
+                var submission=generation.requestInstallable(context.dimension(),context.x(),context.z());candidate.lease.job=submission.result();candidate.lease.released=submission.released();
+                if(strict)submission.released().whenComplete((v,error)->onPacketThread(()->{
+
+
+                    if(!candidate.lease.retired)control(new Frames.Message(Frames.GENERATION_RELEASE,context.request(),new byte[0]));
+                }));
+                candidate.lease.job.thenApplyAsync(generated->{
+                    Measurements.journey(context,"client_candidate_ready");
+                    var snapshot=generated.snapshot();candidate.generated=generated;
+                    try {if(candidate.lease.retired)throw new CancellationException("retired candidate");
+
+
+
+                        if(!strict)candidate.packet=ChunkSnapshots.packet(snapshot,registries,context.x(),context.z(),min,sections,generated);
+                        return snapshot;}
+                    catch(Exception e){throw new CompletionException(e);}
+                },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
+                    if(closed||candidates.get(context.request())!=candidate)return;
+                    if(error!=null||minecraft.level!=level){
+                        if(strict&&minecraft.level==level){requestFull(candidate);return;}
+                        if(error!=null)com.mojang.logging.LogUtils.getLogger().warn("ABTO candidate generation failed",error);
+                        retire(candidate,ClientWork.FAILED,true);decline(context.request());return;
+                    }
+                    candidate.snapshot=snapshot;
+                    report(context.request(),ClientWork.GENERATED);preview(candidate);
+                    Measurements.journey(context,"client_proof_sent");
+                    prove(candidate,Frames.PROOF);
+                }));
+            }catch(RuntimeException error){
+                if(!strict)throw error;
+                requestFull(candidate);
+            }
+        }
+        void recover(Frames.Message message,Candidate previous,net.minecraft.client.multiplayer.ClientLevel level)throws Exception{
+            byte[] wire=message.body();
+            var context=Recovery.context(config,message.request(),previous.context,wire);
+            var candidate=new Candidate(context,previous.lease);
+            candidates.put(message.request(),candidate);
+            var registry=level.registryAccess();int min=level.getMinSectionY(),sections=level.getSectionsCount();
+            CompletableFuture.supplyAsync(()->{
+                try{
+                    Snapshot snapshot=Recovery.decode(wire);
+                    candidate.packet=ChunkSnapshots.packet(snapshot,registry,context.x(),context.z(),min,sections);
+                    return snapshot;
+                }catch(Exception e){throw new CompletionException(e);}
+            },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
+                if(closed||candidate.lease.retired||candidates.get(message.request())!=candidate)return;
+                if(Minecraft.getInstance().level!=level){retire(candidate,ClientWork.CANCELLED,true);return;}
+                if(error!=null){fail(error);return;}
+                candidate.snapshot=snapshot;
+                prove(candidate,Frames.PROOF);
+                Measurements.pipeline("full_reproved",candidate.started);
+            }));
+        }
         void chunkMessage(Frames.Message message)throws Exception {
             if(strict&&(message.type()==Frames.DELTA||message.type()==Frames.BASELINE_REQUEST||message.type()==Frames.PREVIEW))throw new IllegalStateException("ABTO strict initial correction/preview forbidden");
             if(message.type()==Frames.CANCEL){offers.observe(message.request());var old=candidates.get(message.request());if(old!=null)retire(old,ClientWork.CANCELLED,true);return;}
@@ -300,7 +377,7 @@ public final class ClientRuntime {
             }
             if(Distribution.DEVELOPMENT&&message.type()==Frames.BASELINE_REQUEST) {
                 var candidate=candidates.get(message.request());
-                if(candidate==null||candidate.snapshot==null||!candidate.snapshot.hasDigest(message.body())){decline(message.request());return;}
+                if(candidate==null||candidate.requestedFull||candidate.snapshot==null||!candidate.snapshot.hasDigest(message.body())){decline(message.request());return;}
                 if(candidate.manifestSent)return;candidate.manifestSent=true;
                 CompletableFuture.supplyAsync(()->Baseline.of(candidate.snapshot).encode(),pools.codec).whenComplete((bytes,error)->onPacketThread(()->{
                     if(closed||candidates.get(message.request())!=candidate)return;
@@ -308,6 +385,33 @@ public final class ClientRuntime {
                     byte[] mac=Proof.create(config.key(),candidate.context,Baseline.commitment(bytes));
                     tls.send(new Frames.Message(Frames.BASELINE,message.request(),Binary.write(out->{out.write(bytes);out.write(mac);})));
                 }));return;
+            }
+            if(message.type()==Frames.PROOF_DETAIL){
+                var candidate=candidates.get(message.request());
+                if(candidate==null&&ended.observe(message.request())!=RequestWindow.Result.NEW)return;
+                if(!strict||message.body().length!=0||candidate==null||candidate.accepted||candidate.requestedFull||candidate.pendingTag==null)
+                    throw new IllegalStateException("unexpected proof detail request");
+                var detail=new Protocol.Attestation(candidate.snapshot.digest(),candidate.pendingTag);
+                candidate.pendingTag=null;
+                control(new Frames.Message(Frames.PROOF,message.request(),detail.encode()));
+                return;
+            }
+            if(message.type()==Frames.RECOVER||message.type()==Frames.REGENERATE){
+                var previous=candidates.get(message.request());var level=minecraft.level;
+                if(previous==null&&ended.observe(message.request())!=RequestWindow.Result.NEW)return;
+                if(!strict||previous==null||previous.accepted||level==null||!previous.context.dimension().equals(level.dimension().identifier().toString()))
+                    throw new IllegalStateException("unexpected recovery context");
+                if(message.type()==Frames.REGENERATE){
+                    byte[] challenge=message.body();var old=previous.context;
+                    if(!previous.cached||challenge.length!=32||old.revision()!=0)throw new IllegalStateException("unexpected cache retry");
+                    var next=new Candidate(Protocol.offer(config,message.request(),old.dimension(),old.x(),old.z(),0,challenge),previous.lease);
+                    candidates.put(message.request(),next);generate(next,level);
+                    Measurements.pipeline("cache_rejected",previous.started);
+                }else{
+                    if(previous.snapshot==null&&!previous.requestedFull||previous.cached&&previous.context.revision()!=0)throw new IllegalStateException("unexpected recovery");
+                    recover(message,previous,level);
+                }
+                return;
             }
             if(message.type()==Frames.INITIAL_UPDATES) {
                 if(!strict)throw new IllegalStateException("initial updates require pristine protocol");
@@ -318,7 +422,7 @@ public final class ClientRuntime {
                     if(MessageDigest.isEqual(previous.initialUpdatesCommitment,commitment))return;
                     throw new IllegalStateException("conflicting initial updates");
                 }
-                if(previous==null||previous.snapshot==null||previous.context.revision()!=0)throw new IllegalStateException("initial updates before baseline");
+                if(previous==null||previous.requestedFull||previous.snapshot==null||previous.context.revision()!=0)throw new IllegalStateException("initial updates before baseline");
                 var context=Correction.context(config,message.request(),previous.context,correction);
                 var level=minecraft.level;if(level==null||!context.dimension().equals(level.dimension().identifier().toString()))throw new IllegalStateException("initial update dimension");
                 var candidate=new Candidate(context,previous.lease);candidate.initialUpdatesCommitment=commitment;candidates.put(message.request(),candidate);
@@ -330,8 +434,8 @@ public final class ClientRuntime {
                     }catch(Exception e){throw new CompletionException(e);}
                 },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
                     if(closed||candidates.get(message.request())!=candidate)return;
-                    if(error!=null){fail(error);return;}if(minecraft.level!=level){retire(candidate,ClientWork.CANCELLED,true);return;}
-                    candidate.snapshot=snapshot;Measurements.journey(context,"client_corrected_ready");control(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
+                    if(error!=null){requestFull(candidate);return;}if(minecraft.level!=level){retire(candidate,ClientWork.CANCELLED,true);return;}
+                    candidate.snapshot=snapshot;Measurements.journey(context,"client_corrected_ready");prove(candidate,Frames.PROOF);
                 }));return;
             }
             if(Distribution.DEVELOPMENT&&message.type()==Frames.DELTA) {
@@ -372,40 +476,23 @@ public final class ClientRuntime {
                 var candidate=new Candidate(context);candidates.put(message.request(),candidate);
                 Measurements.journey(context,"client_offer_received");
                 report(message.request(),ClientWork.RECEIVED);
-                int min=level.getMinSectionY(),sections=level.getSectionsCount();var registries=level.registryAccess();
-                var submission=generation.requestInstallable(context.dimension(),context.x(),context.z());candidate.lease.job=submission.result();candidate.lease.released=submission.released();
-                if(strict)submission.released().whenComplete((v,error)->onPacketThread(()->{
-                    // Native generation/cleanup has ended, but the bounded transfer may
-                    // still own its snapshot while it waits for authenticated acceptance.
-                    if(!candidate.lease.retired)control(new Frames.Message(Frames.GENERATION_RELEASE,message.request(),new byte[0]));
-                }));
-                candidate.lease.job.thenApplyAsync(generated->{
-                    Measurements.journey(context,"client_candidate_ready");
-                    var snapshot=generated.snapshot();candidate.generated=generated;
-                    try {if(candidate.lease.retired)throw new CancellationException("retired candidate");
-                        // Strict baseline proofs need only canonical fields. INITIAL_UPDATES
-                        // prepares the validated final packet; constructing it here would
-                        // decode every section twice. Legacy previews still need a packet.
-                        if(!strict)candidate.packet=ChunkSnapshots.packet(snapshot,registries,context.x(),context.z(),min,sections,generated);
-                        return snapshot;}
-                    catch(Exception e){throw new CompletionException(e);}
-                },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
-                    if(closed||candidates.get(message.request())!=candidate)return;
-                    if(error!=null||minecraft.level!=level){
-                        if(error!=null)com.mojang.logging.LogUtils.getLogger().warn("ABTO candidate generation failed",error);
-                        retire(candidate,ClientWork.FAILED,true);decline(message.request());return;
+                if(strict){
+                    if(context.revision()!=0)throw new IllegalStateException("unexpected offer revision");
+                    var cached=cache.take(context);
+                    if(cached!=null){
+                        candidate.snapshot=cached;candidate.cached=true;
+                        prove(candidate,Frames.CACHE_PROOF);
+                        Measurements.pipeline("cache_offered",candidate.started);
+                        return;
                     }
-                    candidate.snapshot=snapshot;
-                    report(message.request(),ClientWork.GENERATED);preview(candidate);
-                    Measurements.journey(context,"client_proof_sent");
-                    control(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
-                }));
+                }
+                generate(candidate,level);
                 return;
             }
             if(message.type()==Frames.ACCEPT) {
                 var candidate=candidates.get(message.request());
                 if(candidate==null&&ended.observe(message.request())!=RequestWindow.Result.NEW)return;
-                if(candidate==null||candidate.snapshot==null||!candidate.snapshot.hasDigest(message.body())||minecraft.level==null
+                if(candidate==null||candidate.requestedFull||candidate.snapshot==null||!candidate.snapshot.hasDigest(message.body())||minecraft.level==null
                     ||!candidate.context.dimension().equals(minecraft.level.dimension().identifier().toString()))throw new IllegalStateException("invalid candidate acceptance");
                 if(candidate.accepted)return;
                 candidate.accepted=true;
@@ -430,7 +517,7 @@ public final class ClientRuntime {
         void decline(long request){control(new Frames.Message(Frames.DECLINE,request,new byte[0]));}
         void fail(Throwable error){
             com.mojang.logging.LogUtils.getLogger().error("ABTO client disconnected after a protocol/installation failure ({})",error.getClass().getSimpleName());
-            close();connection.disconnect(Component.literal("ABTO: server authentication/protocol failed"));
+            close();connection.disconnect(Component.literal(trust.failure("ABTO: server authentication/protocol failed")));
         }
         @Override public void close(){if(!closeOnce.compareAndSet(false,true))return;closed=true;candidates.values().forEach(c->{if(c.lease.job!=null)c.lease.job.cancel(false);});candidates.clear();retiring.clear();nativeUpdates.clear();updateCount=0;updateBytes=0;challenge.close();tls.close();pools.close();if(generation!=null)ClientPrewarm.retire(generation);else C2meGeneration.stop();if(config!=null)config.destroy();}
     }

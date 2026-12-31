@@ -31,6 +31,10 @@ public record ServerLoadPolicy(int generationCeiling,int codecCeiling,boolean ad
     private static String value(Properties file,Properties overrides,String key,String property,String fallback){
         return overrides.getProperty("abto.server."+property,file.getProperty("server-"+key,fallback)).strip();
     }
+    public static int baselineCapacity(int window){
+        if(window<1||window>Protocol.MAX_CANDIDATE_WINDOW)throw new IllegalArgumentException("transfer window");
+        return window<=16?8:Math.min(32,window);
+    }
     public RuntimeOptions constrain(RuntimeOptions requested){
         return new RuntimeOptions(requested.localGeneration(),requested.parallelGeneration(),Math.min(requested.generationThreads(),generationCeiling),
             Math.min(requested.codecThreads(),codecCeiling),requested.ioThreads(),requested.candidateWaitMillis(),requested.transferWindow(),requested.densityCompiler());

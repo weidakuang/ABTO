@@ -41,3 +41,8 @@ saves/
 /world/
 /world_*/
 **/private-mapping.txt
+
+store.pass
+identity.created
+identity.lock
+trusted-servers/

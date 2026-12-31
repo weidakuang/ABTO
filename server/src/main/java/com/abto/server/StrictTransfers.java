@@ -10,16 +10,18 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** Initial terrain has exactly one path: independent generation, authenticated proof, acceptance. */
+/** Every initial transfer, including cache hits and recovery, requires proof before acceptance. */
 public final class StrictTransfers {
     private static final boolean STAGE_ONLY_PRIORITY=Boolean.getBoolean("abto.diagnosticStageOnlySendPriority");
     static String priorityMode(){return STAGE_ONLY_PRIORITY?"stage-only-diagnostic":"native-ready-neighbors";}
+    static final VerifiedCache cache=new VerifiedCache(1536,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
     static final int MAX_POSITIONS=4096, MAX_UPDATES=8192, MAX_UPDATE_BYTES=32*1024*1024;
     static final class Initial {
         final ServerLevel level;final long position,created=System.nanoTime();
         final ArrayList<NativeUpdates.Copy> updates=new ArrayList<>();
-        long id,offeredAt;Proof.Context context,previousContext;byte[] target,proof,previousProof;boolean captured,matched,preparing;
-        boolean isolatedBaseline,rebuildBaseline;
+        long id,offeredAt;Proof.Context context,previousContext;byte[] target,proof,previousProof,pendingTag;boolean detailRequested;boolean captured,matched,preparing;
+        boolean isolatedBaseline,rebuildBaseline,deferredBaseline,baselineUnavailable;
+        boolean cacheProof,cacheTried,requestedFull,cacheBase;
         Snapshot baseline,authority;CompletableFuture<ServerRuntime.Baseline> generation;
         Initial(ServerLevel level,long position){this.level=level;this.position=position;}
     }
@@ -55,9 +57,42 @@ public final class StrictTransfers {
         var p=s.initials.get(chunk.getPos().pack());if(p!=null&&p.level==chunk.getLevel())capture(s,p,chunk);
     }
     static void compare(ServerRuntime.Session s,Initial p) {
-        if(p.matched||p.preparing||p.proof==null)return;
+        if(p.matched||p.preparing||p.authority==null)return;
+        if(p.requestedFull){recover(s,p);return;}
+        if(p.pendingTag!=null){
+            if(p.detailRequested)return;
+            if(p.context.revision()==0&&p.baseline==null&&!p.baselineUnavailable)return;
+            byte[] expected=p.context.revision()==0?(p.baseline==null?null:p.baseline.digest()):p.target;
+            if(expected==null||!Proof.verify(s.config.key(),p.context,expected,p.pendingTag)){
+                p.detailRequested=true;
+                s.send(new Frames.Message(Frames.PROOF_DETAIL,p.id,new byte[0]));
+                return;
+            }
+            p.proof=expected;p.pendingTag=null;
+        }
+        if(p.proof==null)return;
+        if(p.cacheProof){
+            if(p.authority.hasDigest(p.proof)){
+                p.target=p.authority.digest();p.matched=true;p.baseline=null;
+                Measurements.journey(p.context,"server_matched");Measurements.pipeline("cache_hit",p.offeredAt);
+                return;
+            }
+            cache.bindAuthority(s.config);
+            var prior=cache.lookup(p.context,p.proof);
+            if(prior==null){
+                p.cacheProof=false;
+                advance(s,p,0);
+                s.send(new Frames.Message(Frames.REGENERATE,p.id,p.context.challenge()));
+                Measurements.pipeline("cache_stale",p.offeredAt);
+                if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
+                return;
+            }
+            p.baseline=prior;p.cacheBase=true;p.deferredBaseline=false;p.baselineUnavailable=false;
+            Measurements.pipeline("cache_patch",p.offeredAt);
+        }
+        if(p.baselineUnavailable){recover(s,p);return;}
         if(p.context.revision()==0) {
-            if(p.baseline==null||p.authority==null)return;
+            if(p.baseline==null)return;
             if(!p.baseline.hasDigest(p.proof)){
                 if(p.isolatedBaseline){mismatch(s,p);return;}
                 // A native proto may have crossed a save/reload or world lifecycle
@@ -68,9 +103,9 @@ public final class StrictTransfers {
                 Measurements.pipeline("native_baseline_requires_isolation",p.offeredAt);return;
             }
             if(p.isolatedBaseline)Measurements.pipeline("independent_baseline_matched",p.offeredAt);
-            Measurements.pipeline("pristine_match",p.offeredAt);
+            if(!p.cacheBase)Measurements.pipeline("pristine_match",p.offeredAt);
             p.target=p.authority.digest();
-            if(p.authority.sameContent(p.baseline)){p.matched=true;p.baseline=null;p.authority=null;Measurements.journey(p.context,"server_matched");return;}
+            if(p.authority.sameContent(p.baseline)){p.matched=true;p.baseline=null;Measurements.journey(p.context,"server_matched");return;}
             p.preparing=true;
             var baseline=p.baseline;var authority=p.authority;
             CompletableFuture.supplyAsync(()->{
@@ -79,10 +114,9 @@ public final class StrictTransfers {
             },ServerRuntime.pools().codec).whenComplete((updates,error)->{
                 var owner=ServerRuntime.server();if(owner==null)return;owner.execute(()->{
                     if(s.closed||s.initials.get(p.position)!=p)return;
-                    p.preparing=false;p.baseline=null;p.authority=null;
-                    if(error!=null){s.fail(error);return;}
-                    p.previousContext=p.context;p.previousProof=p.proof;p.proof=null;
-                    p.context=Protocol.offer(s.config,p.id,p.context.dimension(),p.context.x(),p.context.z(),1,Proof.randomKey());
+                    p.preparing=false;p.baseline=null;
+                    if(error!=null||updates.length>Snapshot.MAX_BYTES){recover(s,p);return;}
+                    advance(s,p,1);
                     Measurements.journey(p.context,"server_updates_ready");
                     s.send(new Frames.Message(Frames.INITIAL_UPDATES,p.id,Correction.encode(p.context,updates)));
                     Measurements.pipeline("initial_native_updates",p.offeredAt);
@@ -95,7 +129,31 @@ public final class StrictTransfers {
     }
     private static void mismatch(ServerRuntime.Session s,Initial p) {
         Measurements.pipeline("strict_mismatch",p.offeredAt);
-        s.fail(new GenerationMismatch("ABTO generation/target mismatch at "+p.level.dimension().identifier()+" "+new ChunkPos((int)p.position,(int)(p.position>>32))+" revision="+p.context.revision()+"; no terrain fallback"));
+        if(p.context.revision()>=Recovery.REVISION){s.fail(new GenerationMismatch("ABTO full chunk did not verify"));return;}
+        recover(s,p);
+    }
+    private static void advance(ServerRuntime.Session s,Initial p,int revision){
+        p.previousContext=p.context;p.previousProof=p.proof;p.proof=null;p.cacheProof=false;
+        p.context=Protocol.offer(s.config,p.id,p.context.dimension(),p.context.x(),p.context.z(),revision,Proof.randomKey());
+    }
+    private static void recover(ServerRuntime.Session s,Initial p){
+        if(p.authority==null||p.context.revision()>=Recovery.REVISION||p.preparing||p.matched)
+            throw new IllegalStateException("invalid recovery transition");
+        p.preparing=true;p.requestedFull=false;p.cacheProof=false;p.rebuildBaseline=false;p.deferredBaseline=false;
+        p.baseline=null;p.baselineUnavailable=false;
+        var frozen=p.authority;p.target=frozen.digest();
+        advance(s,p,Recovery.REVISION);
+        var context=p.context;
+        CompletableFuture.supplyAsync(()->Recovery.encode(context,frozen),ServerRuntime.pools().codec).whenComplete((wire,error)->{
+            var owner=ServerRuntime.server();if(owner==null)return;
+            owner.execute(()->{
+                if(s.closed||s.initials.get(p.position)!=p||p.context!=context)return;
+                if(error!=null){s.fail(error);return;}
+                p.preparing=false;
+                s.send(new Frames.Message(Frames.RECOVER,p.id,wire));
+                Measurements.pipeline("verified_full_sent",p.offeredAt);
+            });
+        });
     }
     static Comparator<Initial> priority(ServerRuntime.Session s){
         var playerPos=s.player.chunkPosition();
@@ -109,7 +167,7 @@ public final class StrictTransfers {
             if(m.request()!=0)throw new IllegalStateException("demand request id");
             var demand=ChunkDemand.decode(s.config,m.body());
             if(demand.sequence()<=s.demandSequence)return;
-            s.demandSequence=demand.sequence();s.demand.clear();s.demandDimension=demand.dimension();
+            s.demandSequence=demand.sequence();s.demand.clear();s.demandDimension=demand.dimension();s.cacheHints=demand.cached();
             s.priorityRefreshAt=0;
             if(!s.demandDimension.equals(s.player.level().dimension().identifier().toString())){WorldgenPriorities.remove(s);return;}
             int order=0;for(long position:demand.positions()){
@@ -134,18 +192,46 @@ public final class StrictTransfers {
                 if(active&&(event==ClientWork.FAILED||event==ClientWork.REJECTED_BUSY||event==ClientWork.REJECTED_CONTEXT))throw new IllegalStateException("strict candidate "+event);}
             return;
         }
-        if(m.type()!=Frames.PROOF&&m.type()!=Frames.DECLINE)throw new IllegalStateException("strict initial protocol forbids terrain/manifest/delta");
+        if(m.type()!=Frames.PROOF&&m.type()!=Frames.EXPECTED_PROOF&&m.type()!=Frames.CACHE_PROOF&&m.type()!=Frames.REQUEST_FULL&&m.type()!=Frames.DECLINE)throw new IllegalStateException("strict initial protocol forbids terrain/manifest/delta");
         if(m.request()<=0)throw new IllegalStateException("invalid initial request");
         var p=s.offeredById.get(m.request());
         if(p==null){if(m.request()>0&&m.request()<=s.nextRequest)return;throw new IllegalStateException("unknown initial request");}
         if(p.level!=s.player.level()||!s.player.getChunkTrackingView().contains(new ChunkPos((int)p.position,(int)(p.position>>32)))){remove(s,p,true);return;}
         if(m.type()==Frames.DECLINE)throw new IllegalStateException("strict candidate declined");
+        if(m.type()==Frames.EXPECTED_PROOF){
+            byte[] tag=m.body();
+            if(tag.length!=32||p.requestedFull||p.preparing||p.matched||p.proof!=null||p.context.revision()>=Recovery.REVISION)
+                throw new IllegalStateException("unexpected compact proof");
+            if(p.pendingTag!=null){
+                if(MessageDigest.isEqual(p.pendingTag,tag))return;
+                throw new IllegalStateException("conflicting compact proof");
+            }
+            if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
+            p.pendingTag=tag;Measurements.journey(p.context,"server_proof_received");compare(s,p);return;
+        }
+        if(m.type()==Frames.REQUEST_FULL){
+            if(m.body().length!=0||p.matched||p.preparing||p.proof!=null||p.pendingTag!=null||p.requestedFull||p.context.revision()>=Recovery.REVISION)
+                throw new IllegalStateException("invalid full chunk request");
+            p.requestedFull=true;p.rebuildBaseline=false;compare(s,p);return;
+        }
         var proof=Protocol.Attestation.decode(m.body());
         if(!Proof.verify(s.config.key(),p.context,proof.digest(),proof.mac())) {
-            if(p.previousContext!=null&&MessageDigest.isEqual(p.previousProof,proof.digest())&&Proof.verify(s.config.key(),p.previousContext,proof.digest(),proof.mac()))return;
+            if(p.previousContext!=null&&p.previousProof!=null&&MessageDigest.isEqual(p.previousProof,proof.digest())&&Proof.verify(s.config.key(),p.previousContext,proof.digest(),proof.mac()))return;
             throw new IllegalStateException("strict chunk HMAC mismatch");
         }
-        if(p.proof!=null&&!MessageDigest.isEqual(p.proof,proof.digest()))throw new IllegalStateException("conflicting proof");
+        boolean cache=m.type()==Frames.CACHE_PROOF;
+        if(p.pendingTag!=null){
+            if(cache||!p.detailRequested||!MessageDigest.isEqual(p.pendingTag,proof.mac()))
+                throw new IllegalStateException("proof detail does not match pending tag");
+            p.pendingTag=null;p.detailRequested=false;
+        }
+        if(p.proof!=null){
+            if(p.cacheProof==cache&&MessageDigest.isEqual(p.proof,proof.digest()))return;
+            throw new IllegalStateException("conflicting proof");
+        }
+        if(p.requestedFull||p.preparing||p.matched||cache&&(p.cacheTried||p.context.revision()!=0))throw new IllegalStateException("unexpected proof");
+        if(cache){p.cacheTried=true;p.cacheProof=true;}
+        else if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
         p.proof=proof.digest();Measurements.journey(p.context,"server_proof_received");compare(s,p);
     }
     static void tick(ServerRuntime.Session s) {
@@ -186,15 +272,18 @@ public final class StrictTransfers {
             // Extra urgency capacity (if available) is never spent on background work.
             // No worker is pinned, no running task is preempted, and spatial locks remain.
             if(!urgent&&s.credits.size()>=AbtoConfig.options().transferWindow())break;
-            p.generation=ServerRuntime.tryBaseline(p.level.dimension().identifier().toString(),(int)p.position,(int)(p.position>>32));
-            if(p.generation==null)break;
+            p.deferredBaseline=s.cacheHints.contains(p.position);
+            if(!p.deferredBaseline){
+                p.generation=ServerRuntime.tryBaseline(p.level.dimension().identifier().toString(),(int)p.position,(int)(p.position>>32));
+                if(p.generation==null)break;
+            }
             p.id=++s.nextRequest;p.offeredAt=System.nanoTime();
             p.context=Protocol.offer(s.config,p.id,p.level.dimension().identifier().toString(),(int)p.position,(int)(p.position>>32),0,Proof.randomKey());
             Measurements.journey(p.context,"server_offered");
             s.offeredById.put(p.id,p);
             s.credits.reserve(p.id,p.offeredAt);
             s.transfers.reserve(p.id,p.offeredAt);
-            awaitBaseline(s,p,p.generation);
+            if(!p.deferredBaseline)awaitBaseline(s,p,p.generation);
             var chunk=p.level.getChunkSource().chunkMap.getChunkToSend(p.position);if(chunk!=null)capture(s,p,chunk);
             batch.add(new Frames.Message(Frames.OFFER,p.id,Protocol.encodeOffer(p.context)));
             Measurements.pipeline("interest_to_offer",p.created);
@@ -208,7 +297,8 @@ public final class StrictTransfers {
         work.whenComplete((baseline,error)->{
             var owner=ServerRuntime.server();if(owner==null)return;owner.execute(()->{
                 if(s.closed||s.initials.get(p.position)!=p)return;p.generation=null;
-                if(error!=null){s.fail(error);return;}
+                if(p.matched||p.requestedFull||p.cacheBase||p.context.revision()!=0)return;
+                if(error!=null){p.baselineUnavailable=true;compare(s,p);return;}
                 p.baseline=baseline.snapshot();p.isolatedBaseline=baseline.isolated();Measurements.journey(p.context,"server_baseline_ready");compare(s,p);
             });
         });
@@ -239,6 +329,7 @@ public final class StrictTransfers {
         if(p==null||!p.matched||p.level!=chunk.getLevel()){s.fail(new IllegalStateException("strict initial send before verification"));return;}
         // TLS writes and vanilla updates use the same ordered connection. The client also queues
         // native updates until decrypted ACCEPT is processed on the native packet thread.
+        if(p.authority!=null){cache.bindAuthority(s.config);cache.remember(p.context,p.authority);}
         Measurements.journey(p.context,"server_accept_sent");s.send(new Frames.Message(Frames.ACCEPT,p.id,p.target));
         for(var update:p.updates)s.connection.send(update.packet());
         Measurements.transfer("strict_match",p.offeredAt);remove(s,p,false);

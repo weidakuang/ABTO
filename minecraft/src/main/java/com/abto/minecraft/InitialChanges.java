@@ -48,7 +48,7 @@ public final class InitialChanges {
         var in=Binary.input(encoded);byte[] base=new byte[32],target=new byte[32];in.readFully(base);in.readFully(target);
         if(!baseline.hasDigest(base))throw new IOException("initial update wrong baseline");
         var l=layout(baseline);var parts=new TreeMap<Integer,byte[]>();
-        if(in.readBoolean())parts.put(0,Binary.bytes(in,2*1024*1024));
+        var metadata=Correction.readMetadata(in,baseline);if(metadata!=null)parts.put(0,metadata);
         var chunks=new LevelChunkSection[l.count];var touched=new BitSet(l.count);var changedSections=new HashSet<Long>();boolean light=false,biomes=false;
         int count=Binary.count(in,l.count+2);
         for(int i=0;i<count;i++) {

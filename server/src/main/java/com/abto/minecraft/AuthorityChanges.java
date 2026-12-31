@@ -74,7 +74,7 @@ public final class AuthorityChanges {
             types.add(3);updates.add(bytes(buf->ClientboundChunksBiomesPacket.STREAM_CODEC.encode(buf,packet)));
         }
         return Binary.write(out->{out.write(baseline.digest());out.write(target.digest());
-            boolean metadata=!baseline.samePart(target,0);out.writeBoolean(metadata);if(metadata)Binary.bytes(out,target.part(0));
+            Correction.writeMetadata(out,baseline,target);
             out.writeInt(updates.size());for(int i=0;i<updates.size();i++){out.writeByte(types.get(i));Binary.bytes(out,updates.get(i));}
         });
     }

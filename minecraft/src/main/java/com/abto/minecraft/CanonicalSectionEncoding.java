@@ -2,6 +2,10 @@ package com.abto.minecraft;
 
 import com.abto.core.Snapshot;
 import java.util.Arrays;
+import java.lang.reflect.Field;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.util.SimpleBitStorage;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
@@ -11,6 +15,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /** Identical canonical bytes, built once from an exclusively owned detached section. */
 public final class CanonicalSectionEncoding {
+    private static final StorageReader READER=StorageReader.find();
+    private final int[] localIds=new int[256];
     private final int[] ids=new int[4096];
     private final byte[][] names=new byte[64][];
     private final BlockState[] states=new BlockState[128];
@@ -35,6 +41,47 @@ public final class CanonicalSectionEncoding {
         return registryIds[slot];
     }
 
+    private record StorageReader(Field data,Field palette,Field bits){
+        static StorageReader find(){
+            if(Boolean.getBoolean("abto.scalarPalette"))return null;
+            try{
+                Field data=PalettedContainer.class.getDeclaredField("data");
+                Field palette=data.getType().getDeclaredField("palette");
+                Field storage=data.getType().getDeclaredField("storage");
+                if(!data.trySetAccessible()||!palette.trySetAccessible()||!storage.trySetAccessible())
+                    throw new IllegalAccessException("palette is not open");
+                return new StorageReader(data,palette,storage);
+            }catch(ReflectiveOperationException|SecurityException unsupported){
+                if(Boolean.getBoolean("abto.requireBulkPalette"))throw new IllegalStateException(unsupported);
+                return null;
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean bulk(PalettedContainer<BlockState> states){
+        if(READER==null)return false;
+        try {
+            Object data=READER.data.get(states);
+            if(!(READER.bits.get(data) instanceof SimpleBitStorage bits)||bits.getSize()!=ids.length||bits.getBits()>8)return false;
+            if(!(READER.palette.get(data) instanceof Palette<?> source))return false;
+            var palette=(Palette<BlockState>)source;
+            int size=palette.getSize();
+            if(size<1||size>localIds.length)return false;
+            for(int i=0;i<size;i++)localIds[i]=id(palette.valueFor(i));
+            bits.unpack(ids);
+            for(int i=0;i<ids.length;i++){
+                int slot=ids[i];
+                if(slot<0||slot>=size)return false;
+                ids[i]=localIds[slot];
+            }
+            return true;
+        }catch(IllegalAccessException e){
+            if(Boolean.getBoolean("abto.requireBulkPalette"))throw new IllegalStateException(e);
+            return false;
+        }
+    }
+
     Snapshot.Part part(LevelChunkSection section) {
         boolean singleState=section.getStates().bitsPerEntry()==0;
         boolean uniform=singleState&&section.getBiomes().bitsPerEntry()==0;
@@ -53,7 +100,7 @@ public final class CanonicalSectionEncoding {
         }
         if(singleState){
             Arrays.fill(ids,id(section.getBlockState(0,0,0)));
-        }else{
+        }else if(!bulk(section.getStates())){
             BlockState lastState=null;
             int lastId=0;
             index=0;

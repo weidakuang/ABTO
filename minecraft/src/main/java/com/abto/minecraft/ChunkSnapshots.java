@@ -38,11 +38,13 @@ public final class ChunkSnapshots {
         public Installable installable(RegistryAccess registries) {
             var snapshot=canonical(registries);
             var encoded=new byte[sections.length][];
-            for(int i=0;i<sections.length;i++) {
-                var buffer=new FriendlyByteBuf(Unpooled.buffer());
-                try{sections[i].write(buffer);encoded[i]=new byte[buffer.readableBytes()];buffer.readBytes(encoded[i]);}
-                finally{buffer.release();}
-            }
+            var buffer=new FriendlyByteBuf(Unpooled.buffer(4096));
+            try{
+                for(int i=0;i<sections.length;i++){
+                    buffer.clear();sections[i].write(buffer);
+                    encoded[i]=new byte[buffer.readableBytes()];buffer.readBytes(encoded[i]);
+                }
+            }finally{buffer.release();}
             return new Installable(snapshot,encoded);
         }
         private byte[] metadata() {

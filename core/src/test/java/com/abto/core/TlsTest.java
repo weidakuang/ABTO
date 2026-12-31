@@ -57,7 +57,7 @@ class TlsTest {
             assertFalse(impostorClient.ready());assertFalse(errors.isEmpty());
         }
     }
-    private static void pump(TlsPipe server,TlsPipe client,Deque<byte[]> c2s,Deque<byte[]> s2c) {
+    static void pump(TlsPipe server,TlsPipe client,Deque<byte[]> c2s,Deque<byte[]> s2c) {
         for(int n=0;n<1000 && (!c2s.isEmpty()||!s2c.isEmpty());n++) {
             if(!c2s.isEmpty())fragment(server,c2s.remove());
             if(!s2c.isEmpty())fragment(client,s2c.remove());

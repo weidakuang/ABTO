@@ -36,7 +36,7 @@ class StreamTest {
         parser.accept(ByteBuffer.wrap(release));assertFalse(parser.partial());assertEquals(1,seen.size());
         var bad=new Frames.Message(Frames.PROOF,0,new byte[1]).encode();
         assertThrows(IOException.class,()->parser.accept(ByteBuffer.wrap(bad)));
-        for(int type:new int[]{0,Frames.AUTHORIZE+1,31})
+        for(int type:new int[]{0,Frames.PROOF_DETAIL+1,31})
             assertThrows(IOException.class,()->new Frames(seen::add).accept(ByteBuffer.allocate(4).putInt(0x80000000|(type<<26)).flip()));
         assertEquals(1,seen.size());
     }

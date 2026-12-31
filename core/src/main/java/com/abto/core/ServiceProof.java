@@ -25,6 +25,12 @@ public final class ServiceProof {
     public static final class Challenge implements AutoCloseable {
         private final Phase phase;
         private final PublicKey authority;
+        private PublicKey verified;
+        public Challenge(Phase phase){this.phase=java.util.Objects.requireNonNull(phase);authority=null;}
+        public synchronized PublicKey verifiedKey()throws SignatureException{
+            if(verified==null)throw new SignatureException("No verified service proof");
+            return verified;
+        }
         private final byte[] nonce=Proof.randomKey();
         private boolean requested,consumed;
         public Challenge(Phase phase,PublicKey authority){
@@ -40,14 +46,15 @@ public final class ServiceProof {
             if(!requested||consumed)throw new SignatureException("unexpected authorization");
             try{
                 var in=Binary.input(response);
+                var key=authority==null?verifier(Binary.bytes(in,128)):authority;
                 byte[] payload=Binary.bytes(in,MAX_CONFIG);
                 try{
                     byte[] signature=new byte[SIGNATURE];
                     in.readFully(signature);Binary.end(in);
                     var check=Signature.getInstance("Ed25519");
-                    check.initVerify(authority);check.update(transcript(phase,nonce,payload));
+                    check.initVerify(key);check.update(transcript(phase,nonce,payload));
                     if(!check.verify(signature))throw new SignatureException("service authorization rejected");
-                    return Protocol.Config.decode(payload);
+                    var decoded=Protocol.Config.decode(payload);verified=key;return decoded;
                 }finally{Arrays.fill(payload,(byte)0);}
             }finally{close();}
         }

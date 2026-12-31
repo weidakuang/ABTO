@@ -9,10 +9,11 @@ public final class Frames {
     public static final int MAX_FRAME = Snapshot.MAX_BYTES + 8192;
     public static final int HELLO = 1, CONFIG = 2, OFFER = 3, PROOF = 4, ACCEPT = 5,
             DELTA = 6, READY = 7, DECLINE = 8, CANCEL = 9, BASELINE_REQUEST=10, BASELINE=11,
-            CLIENT_EVENT=12, RELEASE=13, PREVIEW=14, INITIAL_UPDATES=15, DEMAND=16, GENERATION_RELEASE=17, AUTHORIZE=18;
+            CLIENT_EVENT=12, RELEASE=13, PREVIEW=14, INITIAL_UPDATES=15, DEMAND=16, GENERATION_RELEASE=17, AUTHORIZE=18,
+            RECOVER=19, REQUEST_FULL=20, CACHE_PROOF=21, REGENERATE=22, EXPECTED_PROOF=23, PROOF_DETAIL=24;
     public record Message(int type, long request, byte[] body) {
         public Message {
-            if (type < HELLO || type > AUTHORIZE || request < 0 || body.length > MAX_FRAME - 9) throw new IllegalArgumentException("frame");
+            if (type < HELLO || type > PROOF_DETAIL || request < 0 || body.length > MAX_FRAME - 9) throw new IllegalArgumentException("frame");
             body = body.clone();
         }
         public void erase(){java.util.Arrays.fill(body,(byte)0);}
@@ -42,7 +43,7 @@ public final class Frames {
                 header.flip(); int n = header.getInt(); header.clear();
                 if (n < 0) {
                     int type = (n >>> 26) & 31, length = (n >>> 16) & 1023;
-                    if (type < HELLO || type > AUTHORIZE || length + 9 > limit) throw new IOException("short frame limit/type");
+                    if (type < HELLO || type > PROOF_DETAIL || length + 9 > limit) throw new IOException("short frame limit/type");
                     body = ByteBuffer.allocate(length + 9).put((byte)type).putLong(n & 65535);
                 } else {
                     if (n < 9 || n > limit) throw new IOException("frame limit");

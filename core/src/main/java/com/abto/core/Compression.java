@@ -5,6 +5,25 @@ import java.util.zip.*;
 
 public final class Compression {
     private Compression() {}
+    private static final java.util.concurrent.ArrayBlockingQueue<Deflater> encoders=new java.util.concurrent.ArrayBlockingQueue<>(4);
+    private static final java.util.concurrent.ArrayBlockingQueue<Inflater> decoders=new java.util.concurrent.ArrayBlockingQueue<>(4);
+    static byte[] compressSuffix(byte[] bytes,int offset,int prefix,int level){
+        Deflater deflater=encoders.poll();
+        if(deflater==null)deflater=new Deflater(level);
+        try {
+            deflater.setLevel(level);
+            deflater.setInput(bytes,offset+prefix,bytes.length-offset-prefix);
+            deflater.finish();
+            var out=new ByteArrayOutputStream(Math.min(4096,bytes.length));
+            out.write(bytes,offset,prefix);
+            byte[] buffer=new byte[4096];
+            while(!deflater.finished())out.write(buffer,0,deflater.deflate(buffer));
+            return out.toByteArray();
+        }finally{
+            deflater.reset();
+            if(!encoders.offer(deflater))deflater.end();
+        }
+    }
     public static byte[] compress(byte[] bytes) {
         return compress(bytes,3);
     }
@@ -24,7 +43,8 @@ public final class Compression {
         return decompress(bytes,0,bytes.length,limit,null);
     }
     static byte[] decompress(byte[] bytes,int offset,int length,int limit,byte[] prefix) throws IOException {
-        var inflater = new Inflater();
+        Inflater inflater=prefix==null?null:decoders.poll();
+        if(inflater==null)inflater=new Inflater();
         try {
             inflater.setInput(bytes,offset,length); var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
             if(prefix!=null)out.write(prefix);
@@ -37,7 +57,10 @@ public final class Compression {
             if (inflater.getRemaining() != 0) throw new IOException("trailing compressed data");
             return out.toByteArray();
         } catch (DataFormatException e) { throw new IOException("invalid compression", e); }
-        finally { inflater.end(); }
+        finally {
+            inflater.reset();
+            if(prefix==null||!decoders.offer(inflater))inflater.end();
+        }
     }
     public enum Kind { FULL, DELTA }
     public record Choice(Kind kind, byte[] compressed) {

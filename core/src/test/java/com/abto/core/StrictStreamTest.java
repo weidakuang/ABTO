@@ -81,4 +81,51 @@ class StrictStreamTest {
             assertThrows(IOException.class,()->Correction.expand(baseline,Arrays.copyOf(body,n)));
         assertThrows(IOException.class,()->Correction.expand(baseline,Correction.encode(next,Compression.compress(new byte[31]))));
     }
+    @Test void metadataUsesOnlyExactLengthSparseDifferences()throws IOException{
+        byte[] raw=new byte[1375];new Random(1375).nextBytes(raw);
+        var base=new Snapshot(Map.of(0,raw));
+        for(int n:new int[]{0,1,1375,1376}){
+            var change=Arrays.copyOf(raw,Math.max(n,raw.length));
+            for(int i=0;i<n;i++)change[i]^=13;
+            var target=new Snapshot(Map.of(0,change));
+            byte[] wire=Binary.write(out->Correction.writeMetadata(out,base,target));
+            assertEquals(n==0?0:n==1?2:1,wire[0]);
+            var in=Binary.input(wire);
+            assertArrayEquals(n==0?null:change,Correction.readMetadata(in,base));Binary.end(in);
+            assertArrayEquals(raw,base.part(0));
+            if(n>0)assertThrows(IOException.class,()->Correction.readMetadata(Binary.input(Arrays.copyOf(wire,wire.length-1)),base));
+            if(n==1)assertThrows(IOException.class,()->Correction.readMetadata(Binary.input(wire),baseline));
+        }
+        assertThrows(IOException.class,()->Correction.readMetadata(Binary.input(new byte[]{3}),base));
+    }
+
+    @Test void correctionStreamsResetAfterFailuresAndConcurrentUse()throws Exception{
+        try(var workers=java.util.concurrent.Executors.newFixedThreadPool(8)){
+            var jobs=new ArrayList<java.util.concurrent.Future<?>>();
+            for(int i=0;i<128;i++){
+                int n=i;
+                jobs.add(workers.submit(()->{
+                    byte[] input=changes(n*97);
+                    var wire=Correction.encode(next,Correction.compress(baseline,input));
+                    assertArrayEquals(Arrays.copyOfRange(input,32,64),Arrays.copyOfRange(wire,32,64));
+                    assertThrows(IOException.class,()->Correction.expand(baseline,Arrays.copyOf(wire,wire.length-1)));
+                    assertArrayEquals(input,Correction.expand(baseline,wire));
+                    return null;
+                }));
+            }
+            for(var job:jobs)job.get();
+        }
+    }
+
+    @Test void compactProofFramesPreserveAllTagBytesAcrossIdWidths()throws IOException{
+        for(long id:new long[]{1,65535,65536,Long.MAX_VALUE}){
+            byte[] tag=Proof.create(config.key(),old,baseline.digest());
+            var frame=new Frames.Message(Frames.EXPECTED_PROOF,id,tag);
+            var result=new ArrayList<Frames.Message>();var reader=new Frames(result::add);
+            for(byte value:frame.encode())reader.accept(java.nio.ByteBuffer.wrap(new byte[]{value}));
+            assertEquals(id,result.getFirst().request());assertArrayEquals(tag,result.getFirst().body());
+            assertEquals(32,new Frames.Message(Frames.PROOF,id,new Protocol.Attestation(baseline.digest(),tag).encode()).encode().length-frame.encode().length);
+            assertFalse(reader.partial());
+        }
+    }
 }

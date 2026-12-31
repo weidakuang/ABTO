@@ -1,48 +1,21 @@
-# Build and run ABTO 0.1.2 Beta
+# Install and upgrade ABTO 0.1.3 Beta
 
-[Overview](../README.md) · [Downloads](https://github.com/weidakuang/ABTO/releases/tag/v0.1.2-beta) · [Traffic and performance](../benchmarks/v16/README.md)
+Download the two signed JARs or the [combined package](https://github.com/weidakuang/ABTO/releases/tag/v0.1.3-beta). If you use the ZIP, extract it first. The folder names indicate which endpoint gets each JAR. Leave the optional JVM profiles out for the initial test. Check the files against the `SHA256SUMS` file from the same release.
 
-Use Minecraft Java 26.2, Forge 65.1.3 and JDK 25 on both sides. Protocol 16 requires both sides to upgrade or roll back together. Remove older ABTO JARs before installing. Back up existing saves. Use a separate, fresh V5 test world.
+Use Minecraft Java 26.2, Forge 65.1.3 and Java 25. The dedicated server needs a full JDK 25 with `keytool` for first start. Both sides must use protocol 18. Back up saves and remove older ABTO JARs before upgrading.
 
-## Joining the project test server
+## Players
 
-Install only [ABTO-client-0.1.2-beta.jar](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-client-0.1.2-beta.jar) in the Forge instance's `mods/` directory. The project server uses the [matching dedicated server JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-server-0.1.2-beta.jar) and its existing identity. The release does not include server private keys. Independent hosts need their own pair.
+1. Put `ABTO-client-0.1.3-beta.jar` in your Forge instance's `mods/` directory.
+2. Start Forge and join the server using the address supplied by its owner.
+3. On first connection, ABTO verifies the connection and the signed configuration, then remembers the server's public fingerprints. Future connections to the same address and port must present both keys.
 
-## Building an independent pair
+The same client JAR works on independent servers. Players need no Python tools, client secrets or per-server builds.
 
-Use Python 3.10 or newer and set `JAVA_HOME` to JDK 25 with its `bin` directory on `PATH`. The following commands run from the repository root on macOS or Linux. The first build downloads Gradle, Forge and Maven dependencies. Windows users can run `gradlew.bat verify dist` to check compilation. The identity tools expect POSIX file permissions.
+## Server owners
 
-```sh
-./gradlew verify dist
-python3 benchmarks/v16/traffic.py
-python3 benchmarks/v16/verify.py
-```
-
-The development JARs in `build/dist/` are for build verification. Create a private test identity on a machine you control, then build both signed JARs. Reuse the identity for subsequent builds. When changing the service identity or TLS certificate, rebuild both sides.
-
-```sh
-umask 077
-mkdir -p .private
-java tools/ProvisionAuthority.java .private/authority
-python3 tools/development-release.py --protected
-```
-
-The build checks the side separation, included licenses, signatures and obfuscated core tests. The generated certificates are self-signed.
-
-| Build host | Destination |
-|---|---|
-| `build/protected-development/ABTO-client-0.1.2-beta.jar` | Players' Forge `mods/` directories |
-| `build/protected-development/ABTO-server-0.1.2-beta.jar` | Dedicated server `mods/` directory |
-| `.private/development.p12` | Securely copy to server `config/abto/server.p12` |
-| `.private/authority/authority.pk8` | Securely copy to server `config/abto/authority.pk8` |
-| `.private/development-password.txt` | Supply the value through the server secret manager as `ABTO_KEYSTORE_PASSWORD` |
-| `.private/signing/` | Keep the application signing identity on the build host |
-
-Restrict server key files to the service account with mode `600`. Give players only the client JAR. Keep private directories, passwords, private keys and obfuscation mappings out of repositories, support reports and release archives.
-
-## Running a fresh V5 world
-
-Start with just Forge and ABTO. Set the following in `server.properties` and allowlist the test player. Check that the server process can read the keys and has the password environment variable before loading the mod.
+1. Put `ABTO-server-0.1.3-beta.jar` in the dedicated server's `mods/` directory. Use the same server JAR for each installation. Give each server its own working directory.
+2. For a fresh V5 test world, choose an unused `level-name` and set the following properties before generating the world. Keep normal Minecraft account authentication and add players to the allowlist with `whitelist add <player>` in the server console.
 
 ```properties
 level-type=abto:ordered_v5
@@ -50,8 +23,47 @@ online-mode=true
 white-list=true
 ```
 
-Use a new world directory. This setting does not convert existing saves. If an identity check fails, check the JARs and server credentials against the original build. If generation differs, keep a sanitized report with versions and coordinates. Reproduce only in a disposable world.
+3. Start the server with JDK 25. On the first supported startup, ABTO creates `config/abto/identity/`. Back up that directory and `config/abto/identity.created` securely. Restarts reuse the same identity.
+4. Share the address and, when players want to verify first contact, only `identity/public.txt` through a trusted channel. Its two lines are the SHA-256 fingerprints of the TLS and service public keys in that order.
 
-For the benchmark worker limits set `generation-threads=5` in the client `config/abto.properties`. On the server set `generation-threads=4` and `server-generation-ceiling=4`. Enable `local-generation`, `parallel-generation` and `density-compiler` on both sides. Verify the effective worker counts in startup logs. Compatibility checks with other mods can disable parallel generation.
+Changing `level-type` does not convert an existing save. Test upgrades on a copy. V5 sends the seed to authorized clients. Keep sensitive production seeds out of test worlds.
 
-Authorized clients receive the seed. Signatures verify an identity and cannot prevent inspection or compatible implementations. Protect the server private keys. See [trust boundaries](../SECURITY.md) and [benchmark conditions](../benchmarks/v16/README.md).
+## Trust and key changes
+
+The default policy remembers both keys on first authorized contact. First contact can reach the wrong server. To require prior approval, add the JVM option `-Dabto.requireKnownServers=true` to the client. An unknown address will be blocked and the client will show the expected file name. Obtain `public.txt` directly from the owner, rename it to that name and put it under `config/abto/trusted-servers/` in the client instance. Retry the connection.
+
+A changed key blocks the connection. Check the entered address, ask the owner to verify both fingerprints independently and check for a server restore or announced rotation. For an approved change, close the game and replace only the affected record with the verified public file. Never clear all trust records to dismiss a warning. An alias or a different port gets a separate record.
+
+If the server reports a missing or partial identity, stop it and restore the backup. A full identity contains `server.p12`, `store.pass`, `authority.pk8`, `verification.der` and `public.txt`. The password and keystore live together. Restrict access to the server account, including on Windows and in backups. Never send the directory to players.
+
+## Existing 0.1.2 deployments
+
+Upgrade both JARs together. To keep an existing TLS and service key, retain `config/abto/server.p12`, `config/abto/authority.pk8` and the existing `ABTO_KEYSTORE_PASSWORD` environment variable. Supply the matching public `verification.der` beside the signing key. It is available from the old build's `.private/authority/verification.der` or as `abto-service.spki` inside the original 0.1.2 JAR. Copy the public file under the name `verification.der`. Custom paths use `-Dabto.keystore=…`, `-Dabto.authorityKey=…` and `-Dabto.verificationKey=…`. Existing key files take precedence over automatic provisioning.
+
+The new client keeps its own address book. The old embedded pins are not imported. For a controlled migration, use prior approval and the two public fingerprints printed by the server. To roll back, restore both older JARs, their matching keys and your pre-upgrade save.
+
+## Cache and recovery
+
+Both processes default to a 64 MiB budget for encoded snapshot data, with at most 1,536 entries each. `-Dabto.cacheMiB=0` disables retention on that side. Values from 1 to 256 set the budget in MiB. JVM object overhead and active transfers use additional memory. The dedicated server shares one budget across players.
+
+The cache is in memory. A client restart, a server restart, a change of server identity, account, world or generator, or eviction can require fresh generation. Reusing a chunk still requires a new server challenge. A changed chunk can be updated directly from the last mutually verified snapshot. If the old snapshot is unavailable, ABTO asks for ordinary generation again.
+
+An isolated baseline disagreement, a failed correction or a failed per-chunk generation job can trigger one full authoritative snapshot. The client decodes it off-world and proves the result before installation. The server preserves the order of subsequent updates. A failed recovery proof, an invalid identity, a broken protocol, incompatible registries or a timeout can still end the connection.
+
+## Optional two-host experiments
+
+Start with the defaults. The [measurement notes](../benchmarks/v18/README.md) describe three optional HotSpot 25 profiles. These change JVM compilation, object layout and generation concurrency. More outstanding snapshots can raise peak memory use. The profile files contain no credentials. They do not change identity checks.
+
+| Profile | Client Java arguments | Dedicated server Java arguments | What changes |
+|---|---|---|---|
+| E | [Client E](p18-e-client.args) | [Server E](p18-e-server.args) | Four server and five client generation workers, transfer window 48 |
+| F | [Client F](p18-f-client.args) | [Server F](p18-f-server.args) | Six workers per side, window 64, asynchronous client snapshot encoding |
+| K | [Client K](p18-k-client.args) | [Server K](p18-k-server.args) | F with center-first prewarming of a 7×7 area |
+
+To test a profile, add the matching file contents to the JVM options for each endpoint. In a command-line launch, use a single argument file such as `@docs/p18-e-server.args` before the main class or Forge argument file. Remove duplicate overrides and restart both endpoints. Remove the added options to restore the original settings. The server still adapts its concurrency to tick load.
+
+These trials used an Intel desktop server and an Apple M4 client. Test with a copy of the world and measure CPU seconds, load times, bytes and memory on your own hardware before adopting a profile.
+
+## For contributors
+
+Run `./gradlew verify dist :core:testObfuscated` with JDK 25. The optional `python3 tools/development-release.py --protected` command on macOS or Linux signs both artifacts with an application signing key. It requires Python 3.10 or later. Keep `.private/signing/` on the build host. Building a release no longer requires a game server identity.

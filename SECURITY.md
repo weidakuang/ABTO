@@ -1,31 +1,27 @@
-# 安全与信任边界
+# Security and trust boundaries
 
-## 种子会到达玩家的设备
+## Independent servers
 
-V5 双端生成需要相同的世界生成配置。服务端[导出配置](server/src/main/java/com/abto/minecraft/AuthorityDescriptor.java)，授权客户端在[本地生成](minecraft/src/main/java/com/abto/minecraft/generation/MemoryServer.java)时使用种子。加密传输、登录校验和白名单能限制谁可以连接。获得授权后，玩家仍能控制自己的客户端进程。
+The signed 0.1.3 Beta client can join multiple servers. Application signing authenticates the distribution. Each server has a separate TLS key and an Ed25519 service key. The dedicated server still requires online accounts and checks its allowlist before disclosing generation settings. A compatible server can create a new identity.
 
-一次披露就可能使整个世界的种子失去保密性，撤销白名单或更换证书也无法收回已经获得的信息。日志没出现种子不能证明它从未进入内存、交换文件、崩溃转储或其他模组。若运营依赖向玩家保密种子，请勿对该世界开启 V5 双端生成。不要复用生产种子作为公开测试种子。
+The client associates the address and port entered by the player with two public-key fingerprints. It validates the TLS leaf certificate's lifetime and the service signature over a fresh, phase-specific configuration challenge. The client saves the identity after checking the player and generator configuration. A changed key blocks the connection. A damaged record fails closed. Deleting the record makes that address unknown again.
 
-## 客户端可被分析和修改
+First use has no independent proof that the endpoint belongs to the intended operator. For sensitive deployments, use [prior approval](docs/setup.md#trust-and-key-changes) and deliver the two fingerprints over a separate trusted channel. This policy follows the distinction between remembering new keys and rejecting changed keys described in [OpenSSH's host-key policies](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).
 
-签名用于核对发行包和服务身份，混淆可以增加分析成本。无法承诺阻止人工或 AI 辅助逆向、修改本地校验、分析协议、制作兼容客户端或仿制服务器。掌握协议、种子或源码与拥有原服私钥是两件事。兼容服务可以创建独立身份。原版签名客户端仍要求受信任的身份，修改过的客户端可以更改自己的信任判断。
+## Key storage and rotation
 
-[服务器](server/src/main/java/com/abto/server/ServerRuntime.java)保留世界状态和授权决定。不要信任客户端的自报结果。为每个独立部署隔离 TLS、服务签发与应用签名三种密钥。应用签名私钥仅留在构建机。密钥泄露后停止使用受影响的身份，轮换密钥和信任配置，重新构建并分发配套双端包。
+The server generates its local TLS certificate with [JDK keytool](https://docs.oracle.com/en/java/javase/25/docs/specs/man/keytool.html). Keep the whole identity directory and backups private. The stored password is next to the keystore. Anyone with read access to the directory can copy the server identity. Restrict access to the server account and protect the client trust store from local modification.
 
-## 一致性只在样本内成立
+For a compromised server identity, stop the service, isolate the compromised files and provision a replacement in a clean server directory. Transfer the new identity securely. Distribute only the new public fingerprints to players. Keys can change without replacing JARs. Players should verify a rotation with the operator before replacing a trust record.
 
-同场审计对 1,024 个目标区块分别在两个阶段取样。2,048 对快照均匹配。另两次独立运行的模拟进度不同，139 个区块的授权快照出现差异。[测试条件、跨场次差异与复测方法](benchmarks/REPRODUCE.md)限定了这些数字的适用范围。验证失败可能导致断开连接。请备份存档，在新测试世界验证。
+## World data and clients
 
-## 报告问题
+V5 sends the world seed and generation settings to authorized clients. Players can inspect memory, modify clients, analyze protocols or build compatible servers. Neither obfuscation nor signatures prevent manual or AI-assisted reverse engineering. Removing access does not revoke information already learned. Avoid V5 for worlds whose seed must remain secret from players.
 
-若仓库提供 **Security → Report a vulnerability** 入口，请私下报告。若未开放，可先在 Issues 请求私密联系方式。不要提交账号凭据、私钥、服务器地址、真实世界种子、存档或未经处理的日志。
+The server owns gameplay state. Cached snapshots are previous public chunk data held in memory. Proofs bind a digest to the session, player, world, generator, position, request, revision and challenge. They do not attest an unmodified client. The server accepts no client terrain as world data.
 
-## English
+An initial chunk can receive one authenticated full snapshot when normal reconciliation fails. Installation still requires current server approval. Authorization failures, malformed messages, invalid proofs, timeouts and failed recovery remain grounds for disconnect. The [protocol 18 consistency audits](benchmarks/v18/RELEASE-CHECKS.md) covered a finite sample. These checks cannot establish universal equivalence. Keep backups and test in disposable worlds.
 
-Authorized V5 clients receive the generation settings and world seed. Players control their devices. Encryption and an allowlist cannot keep this data secret from an authorized endpoint. Once disclosed, the seed cannot be recalled by rotating keys. Use a different mode if players must never learn it.
+## Reporting
 
-Signatures verify trusted identities. Neither signing nor obfuscation prevents manual or AI-assisted analysis, client modification or compatible server implementations. A compatible server can use its own identity. The original private keys are separate and never shipped. Keep authorization and world state on the server. Separate TLS, service and application signing keys, and rebuild both sides after a key rotation.
-
-The one-session audit sampled 1,024 coordinates twice. The results provide no universal guarantee. Test in a fresh world with backups. Use private vulnerability reporting if available. Keep private data out of public reports.
-
-[OWASP 授权检查指南](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) · [OWASP 客户端逆向与防篡改说明](https://mas.owasp.org/MASVS/11-MASVS-RESILIENCE/)
+Use GitHub's private vulnerability reporting if available. Otherwise request a private contact through an issue. Exclude credentials, identity files, personal addresses, real seeds, saves and unredacted logs from reports.

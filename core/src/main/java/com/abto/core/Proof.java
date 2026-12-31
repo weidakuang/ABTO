@@ -7,6 +7,7 @@ import java.util.UUID;
 
 /** Message authentication is not client attestation. No world state is accepted from a proof. */
 public final class Proof {
+    private static final SecureRandom RANDOM = new SecureRandom();
     private Proof() {}
     public record Context(UUID session, UUID player, UUID world, String dimension, int x, int z,
                           long request, long revision, byte[] generatorFingerprint, byte[] challenge) {
@@ -35,5 +36,5 @@ public final class Proof {
     public static boolean verify(byte[] key, Context context, byte[] digest, byte[] received) {
         return received.length == 32 && MessageDigest.isEqual(create(key, context, digest), received);
     }
-    public static byte[] randomKey() { byte[] key = new byte[32]; new SecureRandom().nextBytes(key); return key; }
+    public static byte[] randomKey() { byte[] key = new byte[32]; RANDOM.nextBytes(key); return key; }
 }

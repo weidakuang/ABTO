@@ -4,7 +4,6 @@ import com.abto.core.*;
 import com.abto.minecraft.*;
 import com.abto.minecraft.generation.MemoryGeneration;
 import com.abto.client.mixin.ConfigurationProfileAccessor;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +38,7 @@ public final class ClientPrewarm {
         if(player==null){connection.disconnect(Component.literal("ABTO: prewarm outside configuration"));return;}
         C2meGeneration.start();
         try{session=new Session(connection,player);if(configured==connection)session.registriesReady.complete(null);session.pipe.start();}
-        catch(Exception error){C2meGeneration.stop();connection.disconnect(Component.literal("ABTO: trusted server key is missing or invalid"));}
+        catch(Exception error){C2meGeneration.stop();connection.disconnect(Component.literal("ABTO: cannot read the server address or trust record. Check config/abto/trusted-servers."));}
     }
     public static void tick(){
         var s=session;
@@ -92,24 +91,30 @@ public final class ClientPrewarm {
         var s=session;
         return encoded.resolveGenerator(s!=null&&s.connection==connection?s.generatorBinding:null);
     }
-    static javax.net.ssl.SSLContext identity()throws Exception{
-        if(Distribution.restricted())return TlsContexts.client(Distribution.transportPin());
-        try(var in=ClientRuntime.class.getResourceAsStream("/abto-server.spki.sha256")){
-            if(in==null)throw new IllegalStateException("no pinned server identity in this build");
-            return TlsContexts.client(HexFormat.of().parseHex(new String(in.readNBytes(256),StandardCharsets.US_ASCII).strip()));
-        }
+    static EndpointTrust endpoint(Connection connection)throws Exception{
+        var current=session;
+        if(current!=null&&current.connection==connection)return current.trust;
+        var server=connection.getPacketListener() instanceof com.abto.client.mixin.ServerDataAccessor source?source.abto$serverData():null;
+        if(server==null)throw new java.io.IOException("ABTO requires a server address");
+        var address=net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(server.ip);
+        return new EndpointTrust(Minecraft.getInstance().gameDirectory.toPath().resolve("config/abto/trusted-servers"),address.getHost(),address.getPort());
+    }
+    static void confirm(EndpointTrust trust,ServiceProof.Challenge challenge)throws Exception{
+        if(trust.confirm(challenge.verifiedKey()))
+            com.mojang.logging.LogUtils.getLogger().info("ABTO first-use identity saved to {}",trust.file().getFileName());
     }
     private static final class Session implements AutoCloseable{
         final Connection connection;final UUID player;final WorkPools pools=new WorkPools("prewarm-client");final TlsPipe pipe;
         final long started=System.nanoTime(),deadline=started+TimeUnit.SECONDS.toNanos(30);
         final java.util.concurrent.CompletableFuture<Void> registriesReady=new java.util.concurrent.CompletableFuture<>();
+        final EndpointTrust trust;
         final ServiceProof.Challenge challenge;
         void authorize(){pipe.send(challenge.request());}
         Protocol.Config config;Protocol.GeneratorBinding generatorBinding;MemoryGeneration generation;boolean closed,hint;
         Session(Connection connection,UUID player)throws Exception{
             this.connection=connection;this.player=player;
-            try{challenge=new ServiceProof.Challenge(ServiceProof.Phase.PREWARM,Distribution.authority());
-                pipe=new TlsPipe(identity(),true,pools.io,bytes->PrewarmNetwork.send(connection,bytes),message->Minecraft.getInstance().execute(()->{
+            try{trust=endpoint(connection);challenge=new ServiceProof.Challenge(ServiceProof.Phase.PREWARM);
+                pipe=new TlsPipe(TlsContexts.endpoint(trust),true,pools.io,bytes->PrewarmNetwork.send(connection,bytes),message->Minecraft.getInstance().execute(()->{
                 if(closed)return;try{message(message);}catch(Exception error){fail(error);}
             }),this::authorize,this::fail);}catch(Exception error){pools.close();throw error;}
         }
@@ -120,6 +125,7 @@ public final class ClientPrewarm {
                 try{config=challenge.open(bytes);}finally{Arrays.fill(bytes,(byte)0);message.erase();}
                 if(!config.player().equals(player)||!AbtoConfig.options().localGeneration()||!C2meGeneration.compatible()
                     ||!GenerationDescriptor.ordered(config.generator())||!MessageDigest.isEqual(config.fingerprint(),GenerationDescriptor.fingerprint(config.generator())))throw new IllegalStateException("prewarm account/generator mismatch");
+                confirm(trust,challenge);
                 generatorBinding=config.generatorBinding();
                 generation=new MemoryGeneration(config.generator(),Minecraft.getInstance(),true,true,registriesReady);
                 prepare(connection);
@@ -147,7 +153,7 @@ public final class ClientPrewarm {
             com.mojang.logging.LogUtils.getLogger().info("ABTO native prewarm center first: {}",centerFirst);
             Measurements.pipeline("prewarm_requested",started);
         }
-        void fail(Throwable error){Minecraft.getInstance().execute(()->{if(closed)return;com.mojang.logging.LogUtils.getLogger().error("ABTO prewarm failed ({})",error instanceof java.security.SignatureException?"service authorization rejected":error.getClass().getSimpleName());close();connection.disconnect(Component.literal("ABTO: prewarm authentication/generation failed"));});}
+        void fail(Throwable error){Minecraft.getInstance().execute(()->{if(closed)return;com.mojang.logging.LogUtils.getLogger().error("ABTO prewarm failed ({})",error instanceof java.security.SignatureException?"service authorization rejected":error.getClass().getSimpleName());close();connection.disconnect(Component.literal(trust.failure("ABTO: prewarm authentication/generation failed")));});}
         public void close(){
             if(closed)return;closed=true;challenge.close();generatorBinding=null;pipe.close();pools.close();
             if(generation!=null){retire(generation);generation=null;}else C2meGeneration.stop();

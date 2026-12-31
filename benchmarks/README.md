@@ -1,5 +1,7 @@
 # ABTO benchmark archive
 
+**0.1.3 Beta** · [Traffic](v18/TRAFFIC.md) · [Nine confirmation runs](v18/rotation.csv) · [Full methods and evidence](v18/README.md) · [Release checks](v18/RELEASE-CHECKS.md) · [Earlier reconnect test](v18/reconnect.csv)
+
 **0.1.2 Beta** · [Traffic breakdown](v16/TRAFFIC.md) · [12 traffic trials](v16/traffic.csv) · [Protocol 16 performance and audit](v16/README.md) · [PDF](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-0.1.2-beta-traffic.pdf)
 
 [Project home](../README.md) · [C2ME comparison](c2me/README.md) · [Protocol 15 study](v15/README.md) · [Reproduction](REPRODUCE.md)
