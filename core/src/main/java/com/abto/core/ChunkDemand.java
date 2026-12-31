@@ -24,6 +24,51 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
             .thenComparingDouble(p->(double)dx(p,x)*dx(p,x)+(double)dz(p,z)*dz(p,z))
             .thenComparingInt(p->(int)(long)p).thenComparingInt(p->(int)(p>>32));
     }
+    public static int[] stationaryOrder(int radius) {
+        if(radius<2||radius>32)throw new IllegalArgumentException("view");
+        int half=radius+1,width=half*2+1;
+        var values=new long[width*width];
+        int count=0;
+        for(int x=-half;x<=half;x++)for(int z=-half;z<=half;z++){
+            int ring=Math.max(Math.abs(x),Math.abs(z));
+            values[count++]=((long)ring<<32)|((long)(x*x+z*z)<<16)|((x+half)<<8)|(z+half);
+        }
+        Arrays.sort(values);
+        var order=new int[count];
+        for(int i=0;i<count;i++)order[i]=(int)values[i]&65535;
+        return order;
+    }
+    private static final class Stationary {
+        static final int[] ORDER=stationaryOrder(32);
+        static final short[] RANK=new short[67*67];
+        static {
+            for(int i=0;i<ORDER.length;i++)RANK[(ORDER[i]>>>8)*67+(ORDER[i]&255)]=(short)i;
+        }
+    }
+    public byte[] encodeAround(Protocol.Config config,int centerX,int centerZ){
+        int count=positions.size();
+        if(count<4)return encode(config);
+        byte[] runs=new byte[3*count];
+        int at=0,last=-2;
+        for(long position:positions) {
+            long x=dx(position,centerX)+33,z=dz(position,centerZ)+33;
+            if(x<0||x>=67||z<0||z>=67)return encode(config);
+            int rank=Stationary.RANK[(int)(x*67+z)];
+            if(rank<=last)return encode(config);
+            if(rank==last+1)runs[at-1]++;
+            else {
+                if(at+3>=2*(count-1))return encode(config);
+                runs[at++]=(byte)(rank>>>8);runs[at++]=(byte)rank;runs[at++]=0;
+            }
+            last=rank;
+        }
+        int length=at;
+        byte[] encoded=Binary.write(out->{
+            out.writeLong(sequence);Binary.string(out,dimension);
+            out.writeInt(-MAX_POSITIONS-count);out.writeInt(centerX);out.writeInt(centerZ);out.write(runs,0,length);
+        });
+        return signed(config,encoded);
+    }
     private boolean relative() {
         if(positions.size()<2)return false;
         long anchor=positions.getFirst();
@@ -53,16 +98,32 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions) {
             return h.doFinal(payload);
         }catch(GeneralSecurityException e){throw new IllegalStateException(e);}
     }
-    public byte[] encode(Protocol.Config config){var payload=payload();return Binary.write(out->{out.write(payload);out.write(mac(config,payload));});}
+    public byte[] encode(Protocol.Config config){return signed(config,payload());}
+    private static byte[] signed(Protocol.Config config,byte[] payload){return Binary.write(out->{out.write(payload);out.write(mac(config,payload));});}
     public static ChunkDemand decode(Protocol.Config config,byte[] bytes)throws IOException {
         if(bytes.length<48||bytes.length>MAX_BYTES)throw new IOException("chunk demand size");
         var payload=Arrays.copyOf(bytes,bytes.length-32);
         if(!MessageDigest.isEqual(mac(config,payload),Arrays.copyOfRange(bytes,bytes.length-32,bytes.length)))throw new IOException("chunk demand HMAC");
         var in=Binary.input(payload);long sequence=in.readLong();String dimension=Binary.string(in,256);
         int tag=in.readInt();
-        if(tag < -MAX_POSITIONS || tag > MAX_POSITIONS || tag == -1)throw new IOException("invalid demand count");
-        int count=Math.abs(tag);var positions=new ArrayList<Long>(count);
-        if(tag<0){
+        if(tag < -2*MAX_POSITIONS || tag > MAX_POSITIONS || tag == -1 || tag == -MAX_POSITIONS-1)throw new IOException("invalid demand count");
+        boolean runs=tag < -MAX_POSITIONS;
+        int count=runs?-tag-MAX_POSITIONS:Math.abs(tag);
+        var positions=new ArrayList<Long>(count);
+        if(runs) {
+            int cx=in.readInt(),cz=in.readInt(),next=0;
+            while(positions.size()<count){
+                int from=in.readUnsignedShort(),length=in.readUnsignedByte()+1;
+                if(from<next||length>count-positions.size()||from+length>Stationary.ORDER.length)throw new IOException("demand runs");
+                next=from+length;
+                for(int j=from;j<next;j++){
+                    int code=Stationary.ORDER[j];
+                    long x=(long)cx+(code>>>8)-33,z=(long)cz+(code&255)-33;
+                    if(x!=(int)x||z!=(int)z)throw new IOException("demand coordinate overflow");
+                    positions.add((x&0xffffffffL)|(z<<32));
+                }
+            }
+        }else if(tag<0){
             long anchor=in.readLong();positions.add(anchor);
             for(int j=1;j<count;j++){
                 long x=(long)(int)anchor+in.readByte(),z=(long)(int)(anchor>>32)+in.readByte();

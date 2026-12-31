@@ -197,9 +197,14 @@ public final class ServerRuntime {
             credits=new WorkCredits(strict?Math.min(Protocol.MAX_CANDIDATE_WINDOW,AbtoConfig.options().transferWindow()+urgent):4);
             inbound=new OwnerMailbox<>(256,128,player.level().getServer(),m->{if(!closed)message(m);},this::fail);
             tls=new TlsPipe(tlsIdentity,false,pools.io,bytes->AbtoNetwork.send(connection,bytes),inbound::submit,()->{},this::fail);
-            this.outbound=outbound==null?tls::send:outbound;
+            this.outbound=outbound;
         }
-        void send(Frames.Message message){outbound.accept(message);}
+        void send(Frames.Message message){
+            if(outbound==null)tls.send(message);else outbound.accept(message);
+        }
+        void sendOffers(List<Frames.Message> batch){
+            if(outbound==null)tls.sendBatch(batch);else batch.forEach(outbound);
+        }
         void opened(byte[] challenge) {
             if(closed)return;
             if(!authorized(server,new net.minecraft.server.players.NameAndId(player.getGameProfile()))){

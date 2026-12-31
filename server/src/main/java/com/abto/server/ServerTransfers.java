@@ -199,6 +199,11 @@ public final class ServerTransfers {
                 });
         }catch(Exception error){p.full=true;}
     }
+    public static void sendVerified(ServerGamePacketListenerImpl connection,LevelChunk chunk) {
+        var s=ServerRuntime.session(connection.player);
+        if(s==null||!s.strict)throw new IllegalStateException("missing strict session");
+        StrictTransfers.send(s,chunk);
+    }
     public static void send(ServerGamePacketListenerImpl connection,ServerLevel level,LevelChunk chunk,Packet<?> vanilla) {
         var s=ServerRuntime.session(connection.player);
         if(s!=null&&s.strict){StrictTransfers.send(s,chunk);return;}

@@ -37,13 +37,16 @@ public abstract class PlayerChunkSenderMixin {
         // Apply readiness BEFORE the native quota. Otherwise one nearby generation
         // dependency can repeatedly consume the selection and starve ready chunks.
         int limit=net.minecraft.util.Mth.floor(batchQuota);
-        var ready=pendingChunks.longStream().mapToObj(map::getChunkToSend)
-            .filter(java.util.Objects::nonNull)
-            .filter(chunk->com.abto.server.StrictTransfers.ready(abto$player,chunk))
-            .sorted(java.util.Comparator.comparingInt(chunk->pos.distanceSquared(chunk.getPos())));
-        var selected=(memoryConnection?ready:ready.limit(Math.max(0,limit))).toList();
-        for(var chunk:selected)pendingChunks.remove(chunk.getPos().pack());
-        cir.setReturnValue(selected);
+        cir.setReturnValue(com.abto.server.StrictTransfers.select(abto$player,map,pendingChunks,pos,memoryConnection?Integer.MAX_VALUE:limit));
+    }
+    @Inject(method="sendChunk",at=@At("HEAD"),cancellable=true,require=1)
+    private static void abto$sendVerified(ServerGamePacketListenerImpl connection,ServerLevel level,LevelChunk chunk,CallbackInfo ci){
+        if(!com.abto.server.StrictTransfers.enabled(connection.player))return;
+        if(!com.abto.server.StrictTransfers.ready(connection.player,chunk))throw new IllegalStateException("strict initial chunk not verified");
+        ServerTransfers.sendVerified(connection,chunk);
+        level.debugSynchronizers().startTrackingChunk(connection.player,chunk.getPos());
+        net.minecraftforge.event.ForgeEventFactory.fireChunkWatch(connection.player,chunk,level);
+        ci.cancel();
     }
     @Redirect(method="sendChunk",at=@At(value="INVOKE",target="Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private static void abto$initialPacket(ServerGamePacketListenerImpl receiver,Packet<?> packet,ServerGamePacketListenerImpl connection,ServerLevel level,LevelChunk chunk) {

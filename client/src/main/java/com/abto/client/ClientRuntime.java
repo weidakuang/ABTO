@@ -112,6 +112,7 @@ public final class ClientRuntime {
         final Map<Long,Lease> retiring=new HashMap<>();
         int localPacketDepth;boolean strict;
         boolean generationReady;long nextDemandAt,demandRefreshAt,demandSequence;String demandDimension="";List<Long> lastDemand=List.of();
+        private int[] stationary;private int lastRadius;
         void requestChunks(){
             var mc=Minecraft.getInstance();var level=mc.level;var player=mc.player;
             long now=System.nanoTime();
@@ -119,20 +120,33 @@ public final class ClientRuntime {
             nextDemandAt=now+TimeUnit.MILLISECONDS.toNanos(200);
             var center=player.chunkPosition();var motion=player.getDeltaMovement();
             int radius=Math.clamp(mc.options.getEffectiveRenderDistance(),2,32);
-            var missing=new ArrayList<Long>();
-            for(int dx=-radius-1;dx<=radius+1;dx++)for(int dz=-radius-1;dz<=radius+1;dz++){
-                int x=center.x()+dx,z=center.z()+dz;
-                if(net.minecraft.server.level.ChunkTrackingView.isWithinDistance(center.x(),center.z(),radius,x,z,true)
-                    &&level.getChunkSource().getChunk(x,z,false)==null)missing.add(net.minecraft.world.level.ChunkPos.pack(x,z));
+            var missing=new ArrayList<Long>(ChunkDemand.MAX_POSITIONS);
+            if(Math.abs(motion.x)+Math.abs(motion.z)<.01){
+                if(stationary==null||radius!=lastRadius){
+                    stationary=ChunkDemand.stationaryOrder(radius);lastRadius=radius;
+                }
+                for(int offset:stationary){
+                    int x=center.x()+(offset>>>8)-radius-1,z=center.z()+(offset&255)-radius-1;
+                    if(net.minecraft.server.level.ChunkTrackingView.isWithinDistance(center.x(),center.z(),radius,x,z,true)
+                        &&level.getChunkSource().getChunk(x,z,false)==null){
+                        missing.add(net.minecraft.world.level.ChunkPos.pack(x,z));
+                        if(missing.size()==ChunkDemand.MAX_POSITIONS)break;
+                    }
+                }
+            }else{
+                for(int dx=-radius-1;dx<=radius+1;dx++)for(int dz=-radius-1;dz<=radius+1;dz++){
+                    int x=center.x()+dx,z=center.z()+dz;
+                    if(net.minecraft.server.level.ChunkTrackingView.isWithinDistance(center.x(),center.z(),radius,x,z,true)
+                        &&level.getChunkSource().getChunk(x,z,false)==null)missing.add(net.minecraft.world.level.ChunkPos.pack(x,z));
+                }
+                missing.sort(ChunkDemand.priority(center.x(),center.z(),motion.x,motion.z));
             }
-            // Always serve the whole three-chunk safety ring before directional lookahead.
-            missing.sort(ChunkDemand.priority(center.x(),center.z(),motion.x,motion.z));
             var positions=List.copyOf(missing.subList(0,Math.min(missing.size(),ChunkDemand.MAX_POSITIONS)));
             String dimension=level.dimension().identifier().toString();
             if(generation!=null)generation.prioritize(dimension,positions,center.x(),center.z());
             if(dimension.equals(demandDimension)&&positions.equals(lastDemand)&&now<demandRefreshAt)return;
             demandRefreshAt=now+TimeUnit.SECONDS.toNanos(1);demandDimension=dimension;lastDemand=positions;
-            tls.send(new Frames.Message(Frames.DEMAND,0,new ChunkDemand(++demandSequence,dimension,positions).encode(config)));
+            control(new Frames.Message(Frames.DEMAND,0,new ChunkDemand(++demandSequence,dimension,positions).encodeAround(config,center.x(),center.z())));
         }
         final Map<Long,List<NativeUpdates.Copy>> nativeUpdates=new HashMap<>();int updateBytes,updateCount;
         void clearUpdates(long position){var updates=nativeUpdates.remove(position);if(updates!=null){updateCount-=updates.size();for(var update:updates)updateBytes-=update.bytes();}}
@@ -160,12 +174,23 @@ public final class ClientRuntime {
             if(!closed&&listener instanceof net.minecraft.network.protocol.game.ClientGamePacketListener game)
                 Minecraft.getInstance().packetProcessor().scheduleIfPossible(game,new LocalAction(this,action));
         }
+        final ArrayList<Frames.Message> controls=new ArrayList<>();
+        void control(Frames.Message frame) {
+            if(!strict){tls.send(frame);return;}
+            controls.add(frame);
+            if(controls.size()==1)onPacketThread(this::flushControls);
+            else if(controls.size()==32)flushControls();
+        }
+        void flushControls(){
+            if(controls.isEmpty())return;
+            tls.sendBatch(controls);controls.clear();
+        }
         void report(long id,ClientWork event) {
             if(closed)return;
             // Successful strict transitions are already represented by PROOF/RELEASE.
             // Keep local timings, but do not send an extra TLS record for each log event.
             if(!strict||event==ClientWork.FAILED||event==ClientWork.REJECTED_BUSY||event==ClientWork.REJECTED_CONTEXT)
-                tls.send(new Frames.Message(Frames.CLIENT_EVENT,id,event.encode()));
+                control(new Frames.Message(Frames.CLIENT_EVENT,id,event.encode()));
             var candidate=candidates.get(id);var lease=candidate==null?retiring.get(id):candidate.lease;
             Measurements.candidate(event.name().toLowerCase(Locale.ROOT),lease==null?System.nanoTime():lease.started);
         }
@@ -178,7 +203,7 @@ public final class ClientRuntime {
             report(c.context.request(),reason);
             if(c.lease.job!=null)c.lease.job.cancel(false);
             // Future cancellation alone is not a free worker: wait for the batch and RAM world to close.
-            c.lease.released.whenComplete((v,error)->onPacketThread(()->{retiring.remove(c.lease.request);tls.send(new Frames.Message(Frames.RELEASE,c.lease.request,new byte[0]));}));
+            c.lease.released.whenComplete((v,error)->onPacketThread(()->{retiring.remove(c.lease.request);control(new Frames.Message(Frames.RELEASE,c.lease.request,new byte[0]));}));
         }
         void localPacket(net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> packet) {
             var listener=Minecraft.getInstance().getConnection();if(listener==null)return;
@@ -288,27 +313,25 @@ public final class ClientRuntime {
                 if(!strict)throw new IllegalStateException("initial updates require pristine protocol");
                 var previous=candidates.get(message.request());
                 if(previous==null&&ended.observe(message.request())!=RequestWindow.Result.NEW)return;
-                byte[] commitment=Snapshot.sha256(message.body());
+                byte[] correction=message.body();byte[] commitment=Snapshot.sha256(correction);
                 if(previous!=null&&previous.initialUpdatesCommitment!=null){
                     if(MessageDigest.isEqual(previous.initialUpdatesCommitment,commitment))return;
                     throw new IllegalStateException("conflicting initial updates");
                 }
                 if(previous==null||previous.snapshot==null||previous.context.revision()!=0)throw new IllegalStateException("initial updates before baseline");
-                var in=Binary.input(message.body());var context=Protocol.decodeOffer(config,message.request(),Binary.bytes(in,1024));
-                var compressed=Binary.bytes(in,Snapshot.MAX_BYTES);Binary.end(in);
-                if(context.revision()!=1||!context.dimension().equals(previous.context.dimension())||context.x()!=previous.context.x()||context.z()!=previous.context.z())throw new IllegalStateException("initial update context mismatch");
+                var context=Correction.context(config,message.request(),previous.context,correction);
                 var level=minecraft.level;if(level==null||!context.dimension().equals(level.dimension().identifier().toString()))throw new IllegalStateException("initial update dimension");
                 var candidate=new Candidate(context,previous.lease);candidate.initialUpdatesCommitment=commitment;candidates.put(message.request(),candidate);
                 Measurements.journey(context,"client_updates_received");
                 var registry=level.registryAccess();int min=level.getMinSectionY(),sections=level.getSectionsCount();
                 CompletableFuture.supplyAsync(()->{
-                    try {var prepared=InitialChanges.prepare(previous.snapshot,Compression.decompress(compressed,Snapshot.MAX_BYTES),registry,context.x(),context.z(),min,sections,previous.generated);
+                    try {var prepared=InitialChanges.prepare(previous.snapshot,Correction.expand(previous.snapshot,correction),registry,context.x(),context.z(),min,sections,previous.generated);
                         candidate.packet=prepared.packet();return prepared.snapshot();
                     }catch(Exception e){throw new CompletionException(e);}
                 },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
                     if(closed||candidates.get(message.request())!=candidate)return;
                     if(error!=null){fail(error);return;}if(minecraft.level!=level){retire(candidate,ClientWork.CANCELLED,true);return;}
-                    candidate.snapshot=snapshot;Measurements.journey(context,"client_corrected_ready");tls.send(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
+                    candidate.snapshot=snapshot;Measurements.journey(context,"client_corrected_ready");control(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
                 }));return;
             }
             if(Distribution.DEVELOPMENT&&message.type()==Frames.DELTA) {
@@ -330,21 +353,21 @@ public final class ClientRuntime {
                 },pools.codec).whenComplete((snapshot,error)->onPacketThread(()->{
                     if(closed||candidates.get(message.request())!=candidate)return;
                     if(error!=null||minecraft.level!=level){retire(candidate,ClientWork.FAILED,true);decline(message.request());return;}
-                    candidate.snapshot=snapshot;tls.send(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
+                    candidate.snapshot=snapshot;control(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
                 }));return;
             }
             if(message.type()==Frames.OFFER) {
                 // Server snapshot jobs can finish out of request order. Old offers fall back, never kick a player.
                 var freshness=offers.observe(message.request());
-                if(freshness!=RequestWindow.Result.NEW){if(!candidates.containsKey(message.request())){decline(message.request());if(!retiring.containsKey(message.request()))tls.send(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));}return;}
+                if(freshness!=RequestWindow.Result.NEW){if(!candidates.containsKey(message.request())){decline(message.request());if(!retiring.containsKey(message.request()))control(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));}return;}
                 var context=Protocol.decodeOffer(config,message.request(),message.body());
                 var level=minecraft.level;
                 if(level!=null&&context.dimension().equals(level.dimension().identifier().toString())&&level.getChunkSource().getChunk(context.x(),context.z(),false)!=null) {
-                    report(message.request(),ClientWork.NATIVE_REPLACED);decline(message.request());tls.send(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
+                    report(message.request(),ClientWork.NATIVE_REPLACED);decline(message.request());control(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
                 }
                 int capacity=strict?Protocol.MAX_CANDIDATE_WINDOW:4;
                 if(generation==null||candidates.size()>=capacity||level==null||!context.dimension().equals(level.dimension().identifier().toString())){
-                    report(message.request(),candidates.size()>=capacity?ClientWork.REJECTED_BUSY:ClientWork.REJECTED_CONTEXT);decline(message.request());tls.send(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
+                    report(message.request(),candidates.size()>=capacity?ClientWork.REJECTED_BUSY:ClientWork.REJECTED_CONTEXT);decline(message.request());control(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
                 }
                 var candidate=new Candidate(context);candidates.put(message.request(),candidate);
                 Measurements.journey(context,"client_offer_received");
@@ -354,7 +377,7 @@ public final class ClientRuntime {
                 if(strict)submission.released().whenComplete((v,error)->onPacketThread(()->{
                     // Native generation/cleanup has ended, but the bounded transfer may
                     // still own its snapshot while it waits for authenticated acceptance.
-                    if(!candidate.lease.retired)tls.send(new Frames.Message(Frames.GENERATION_RELEASE,message.request(),new byte[0]));
+                    if(!candidate.lease.retired)control(new Frames.Message(Frames.GENERATION_RELEASE,message.request(),new byte[0]));
                 }));
                 candidate.lease.job.thenApplyAsync(generated->{
                     Measurements.journey(context,"client_candidate_ready");
@@ -375,7 +398,7 @@ public final class ClientRuntime {
                     candidate.snapshot=snapshot;
                     report(message.request(),ClientWork.GENERATED);preview(candidate);
                     Measurements.journey(context,"client_proof_sent");
-                    tls.send(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
+                    control(new Frames.Message(Frames.PROOF,message.request(),new Protocol.Attestation(snapshot.digest(),Proof.create(config.key(),context,snapshot.digest())).encode()));
                 }));
                 return;
             }
@@ -404,7 +427,7 @@ public final class ClientRuntime {
             }
             throw new IllegalStateException("unexpected chunk message");
         }
-        void decline(long request){tls.send(new Frames.Message(Frames.DECLINE,request,new byte[0]));}
+        void decline(long request){control(new Frames.Message(Frames.DECLINE,request,new byte[0]));}
         void fail(Throwable error){
             com.mojang.logging.LogUtils.getLogger().error("ABTO client disconnected after a protocol/installation failure ({})",error.getClass().getSimpleName());
             close();connection.disconnect(Component.literal("ABTO: server authentication/protocol failed"));

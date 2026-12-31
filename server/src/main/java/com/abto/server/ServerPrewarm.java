@@ -53,10 +53,12 @@ public final class ServerPrewarm {
             var level=saved.dimension().map(server::getLevel).orElseGet(()->{var value=server.getLevel(respawn.dimension());return value==null?server.overworld():value;});
             var pos=saved.position().map(net.minecraft.core.BlockPos::containing).orElse(respawn.pos());
             var chunk=net.minecraft.world.level.ChunkPos.containing(pos);
-            for(var s:interested){s.hintSet=true;s.dimension=level.dimension().identifier().toString();s.x=chunk.x();s.z=chunk.z();s.sendHint();}
+            for(var s:interested){s.hintSet=true;s.dimension=level.dimension().identifier().toString();s.x=chunk.x();s.z=chunk.z();
+                WorldgenPriorities.updateReadyToSend(s,level,List.of(chunk.pack()),chunk.x(),chunk.z());
+                s.sendHint();}
         }
     }
-    public static void joined(Connection connection){var s=sessions.get(connection);if(s!=null)s.joined=true;}
+    public static void joined(Connection connection){var s=sessions.get(connection);if(s!=null){s.joined=true;WorldgenPriorities.remove(s);}}
     /** Wait asynchronously for the prewarm receipt, so the play channel never
      * races it with a second full descriptor. No world/server thread blocks.
      */
@@ -114,6 +116,6 @@ public final class ServerPrewarm {
         }
         void sendHint(){if(closed||!hello||!hintSet||hintSent)return;hintSent=true;pipe.send(new Frames.Message(Frames.OFFER,1,Prewarm.encode(config,dimension,x,z)));}
         void fail(Throwable error){server.execute(()->{if(closed)return;com.mojang.logging.LogUtils.getLogger().error("ABTO prewarm authentication failed",error);close();connection.disconnect(Component.literal("ABTO: prewarm authentication failed"));});}
-        public void close(){if(closed)return;closed=true;generatorReceived.completeExceptionally(new IllegalStateException("prewarm closed before generator receipt"));inbound.close();pipe.close();if(config!=null){config.destroy();config=null;}dimension=null;}
+        public void close(){if(closed)return;closed=true;WorldgenPriorities.remove(this);generatorReceived.completeExceptionally(new IllegalStateException("prewarm closed before generator receipt"));inbound.close();pipe.close();if(config!=null){config.destroy();config=null;}dimension=null;}
     }
 }

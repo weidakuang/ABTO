@@ -1,74 +1,107 @@
 # ABTO
 
-**让 Minecraft 联机少传一点地形。** 客户端和专用服务器各自生成区块。服务器核对结果，补齐光照、建筑改动等差异，确认一致后客户端才装入区块。
+ABTO is a Minecraft Forge mod that reduces network traffic when players explore new terrain. The client and the dedicated server generate each chunk independently. The server checks the result, sends changes such as lighting and player edits, and authorizes installation after verification.
 
-[English](README.en.md) · [构建与试用](docs/setup.md) · [测试方法与原始记录](benchmarks/README.md) · [提交实测](CONTRIBUTING.md) · [许可](LICENSE)
+[Build and run](docs/setup.md) · [Benchmark data](benchmarks/README.md) · [Contribute](CONTRIBUTING.md) · [License](LICENSE)
 
-**[0.1.0 测试版](https://github.com/weidakuang/ABTO/releases/tag/v0.1.0-beta)**　Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · 协议 14 · 双端安装
+**[0.1.2 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.2-beta)** · Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 16
 
-## ABTO 和 C2ME 的关系
+[Client JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-client-0.1.2-beta.jar) · [Server JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-server-0.1.2-beta.jar) · [Paired ZIP](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-0.1.2-beta.zip) · [Traffic PDF](https://github.com/weidakuang/ABTO/releases/download/v0.1.2-beta/ABTO-0.1.2-beta-traffic.pdf)
 
-ABTO 的并行调度和世界生成优化部分基于 [RelativityMC 的 C2ME](https://github.com/RelativityMC/C2ME-fabric/tree/276cf8d17fb7801023c23ee0cecdab29fce2877e)。我们将区块优先级、噪声采样、密度函数编译和部分地表规则等优化移植到 Forge，在此基础上实现双端生成、差异传输和服务端授权。[逐项来源与许可](THIRD_PARTY.md)
+The prebuilt client and server are bound to the project test server identity. [Independent hosts must build their own pair.](docs/setup.md)
 
-### 和官方 C2ME 专服相比
+## Game traffic for 1,024 new chunks
 
-同一台 Apple M4 上，各测 3 次新世界，取安装 1,024 个区块的中位数。以下变化均相对 [C2ME Fabric 0.4.2-alpha.0.79+26.2](https://modrinth.com/mod/c2me-fabric/version/AwlLBKzp) 默认设置。
+**1.573 MB total across both directions, or 1.50 KiB per target chunk.** This is **7.17% less** than protocol 15 in the interleaved comparison and **75.47% less** than a separate historical Forge multiplayer baseline. Uploads remain higher than vanilla because clients send requests and proofs.
 
-| 方案 | 双向流量 | 专服 CPU 时间 | 客户端 CPU 时间 | 首块 | 全部装好 |
+![Median TCP payload for 1,024 targets. Forge 6.412 MB, ABTO protocols 14, 15 and 16 used 2.105, 1.694 and 1.573 MB.](benchmarks/v16/traffic.svg)
+
+[Traffic report](benchmarks/v16/TRAFFIC.md) · [12 trials in CSV](benchmarks/v16/traffic.csv) · [Full benchmark](benchmarks/v16/README.md) · [Release notes](docs/releases/v0.1.2-beta.md)
+
+The client groups consecutive requests while the player is stationary. Both sides prioritize the player chunk and avoid redundant serialization. After verifying the initial state, they reuse the agreed coordinates and baseline digest. Final verification and server authorization remain in place.
+
+| Medians of three runs per build | 0.1.1-dev | 0.1.2 diagnostic | Change |
+|---|---:|---:|---:|
+| Download | 1,419,195 B | 1,342,553 B | -5.40% |
+| Upload | 279,151 B | 230,142 B | -17.56% |
+| Both directions | 1,694,175 B | 1,572,695 B | -7.17% |
+| First chunk installed | 8.16 s | 7.62 s | -6.69% |
+| Nearby 7×7 | 11.24 s | 10.09 s | -10.30% |
+| All 1,024 installed | 32.45 s | 30.51 s | -5.99% |
+| Server CPU | 100.38 s | 96.95 s | -3.42% |
+| Client CPU | 113.90 s | 110.27 s | -3.19% |
+| Combined CPU | 213.78 s | 207.23 s | -3.07% |
+
+Totals are summed per run before taking medians. Traffic through first installation rose 1.57%. Median load-window CPU utilization during loading rose from 66.19% to 67.92%. In a separate audit, 2,048 snapshot pairs matched at two stages across 1,024 distinct coordinates. Independent sessions differed at 85 coordinates after unsynchronized simulation.
+
+These are diagnostic runs of the same generation and synchronization code as 0.1.2 Beta, with one player on one M4, seed 0, V5, view 22 and TCP loopback. Background load varied. Signed builds were smoke-tested separately. No timed online account or native x64 run is available for this beta.
+
+## How ABTO builds on C2ME
+
+ABTO adapts parts of the scheduler and world generation optimizations from [RelativityMC’s C2ME](https://github.com/RelativityMC/C2ME-fabric/tree/276cf8d17fb7801023c23ee0cecdab29fce2877e) for Forge. These include chunk priorities, noise sampling, density function compilation and surface rules. ABTO adds two-sided generation, difference transfer and server authorization. [Attribution and licenses](THIRD_PARTY.md)
+
+### Compared with the official C2ME server mod
+
+The historical comparison below covers protocols 14 and 15. Its protocol 15 figures come from a separate set of runs. Each row reports medians over three fresh worlds with 1,024 target chunks on a single Apple M4. Changes are relative to the default [C2ME Fabric 0.4.2-alpha.0.79+26.2](https://modrinth.com/mod/c2me-fabric/version/AwlLBKzp) server.
+
+| Build | Total traffic | Server CPU time | Client CPU time | First chunk | All installed |
 |---|---:|---:|---:|---:|---:|
-| C2ME 默认 | 6.89 MB | 123.85 秒 | 37.68 秒 | 5.66 秒 | 28.31 秒 |
-| 协议 14 · 0.1.0 测试版对应实现 | 2.10 MB (−69.46%) | 113.90 秒 (−8.03%) | 127.08 秒 (3.37 倍) | 8.75 秒 | 36.21 秒 |
-| 协议 15 · 0.1.1-dev 未发布 | 1.71 MB (−75.19%) | 111.04 秒 (−10.34%) | 122.06 秒 (3.24 倍) | 8.66 秒 | 34.55 秒 |
+| C2ME default | 6.89 MB | 123.85 s | 37.68 s | 5.66 s | 28.31 s |
+| Protocol 14 · 0.1.0 beta implementation | 2.10 MB (−69.46%) | 113.90 s (−8.03%) | 127.08 s (3.37×) | 8.75 s | 36.21 s |
+| Protocol 15 · 0.1.1-dev | 1.71 MB (−75.19%) | 111.04 s (−10.34%) | 122.06 s (3.24×) | 8.66 s | 34.55 s |
 
-ABTO 节省下行流量和专服 CPU 时间，客户端承担更多生成与校验。协议 15 上行从 C2ME 的 4,295 字节升至 285,331 字节，全部安装用时增加 22.07%。C2ME 使用 6 条全局工作线程，ABTO 专服生成上限为 4。把 C2ME 并行度设为 4 后，两者全部安装用时仅差 0.27%。C2ME 的原生数学加速库未在该 Mac 加载。V5 装饰和普通世界有差异。这组同机诊断数据不能推断 x64 分机表现。[实测条件、4 线程对照与复核脚本](benchmarks/c2me/README.md)
+ABTO reduced downloads and server CPU time. Protocol 15 increased upload from 4,295 to 285,331 bytes and took 22.07% longer to install all target chunks. C2ME used six global workers and ABTO capped server generation at four. With C2ME configured for four workers, total install time differed by only 0.27%. C2ME’s native math library was unavailable on this Mac. V5 uses different decoration rules. These single-machine diagnostic runs do not establish x64 results. [Conditions, four-worker runs and verification](benchmarks/c2me/README.md)
 
-## 对比 Forge 原版联机 · x64 专服与 M4 客户端
+## Forge baseline on a dedicated x64 server and an M4 client
 
-本版沿用 `0.1.60-dev` 的 V5 生成与同步代码。下表来自该开发版的诊断构建，尚未用测试版安装包重跑。
+The tables below describe the earlier `0.1.60-dev` diagnostic build on two machines. Protocol 16 has yet to be tested on this setup.
 
-在 i5-14600KF 专服和 Apple M4 客户端的分机测试中，双向游戏数据从 **6.40 MB 降到 2.03 MB**，减少 **68.34%**。服务器累计 CPU 时间减少 **19.87%**。代价是客户端要自己生成地形，客户端 CPU 时间约为原版联机的 **3.88 倍**。
+With an Intel Core i5-14600KF server and an Apple M4 client, ABTO reduced bidirectional game traffic by **68.34%** and server CPU time by **19.87%** compared with vanilla multiplayer. Local generation has a cost. Client CPU time rose to **3.88×** the vanilla multiplayer figure.
 
-| 三轮中位数 | 首块 | 周围 7×7 就绪 | 全部安装 | 双向游戏数据 | 专服 CPU 时间 |
+| Median of three runs | First chunk | Nearby 7×7 | All installed | Game traffic | Server CPU time |
 |---|---:|---:|---:|---:|---:|
-| 原版联机 | 6.15 秒 | 6.88 秒 | 22.00 秒 | 6.40 MB | 83.46 秒 |
-| **ABTO V5** | **4.75 秒** | **5.78 秒** | **18.29 秒** | **2.03 MB** | **66.88 秒** |
-| M4 原版单人 | 7.52 秒 | 8.78 秒 | 35.46 秒 | — | — |
+| Vanilla multiplayer | 6.15 s | 6.88 s | 22.00 s | 6.40 MB | 83.46 s |
+| **ABTO V5** | **4.75 s** | **5.78 s** | **18.29 s** | **2.03 MB** | **66.88 s** |
+| M4 singleplayer | 7.52 s | 8.78 s | 35.46 s | — | — |
 
-种子 0，视距 22，目标 32×32。计时到客户端安装完成。两台电脑通过 SSH 转发连接，流量按游戏 TCP 载荷计算。V5 装饰规则与原版有差异。这里只测了一个种子和一名玩家，未覆盖大型改建区、多人并发或公网环境。
+The test used one player, seed 0, view distance 22 and a new 32×32 target. Timing ends at installation. Traffic counts game TCP payload over an SSH tunnel and excludes tunnel overhead. V5 has its own decoration rules. Heavily edited terrain, public networks and concurrent players need separate tests.
 
-**同场一致性实测**　同一批 1,024 个区块在初始生成、应用服务器变更后各核对一次，**2,048 对快照逐字节相同**。另与全 ARM 场次比较，初始区块全部相同，模拟推进后 139 个区块的授权快照有差异。样本不能证明所有区块在任意环境下一致。[每轮成绩](benchmarks/x64-arm64/trials.csv) · [条件与复测方法](benchmarks/REPRODUCE.md)
+In one session, we compared the same **1,024 distinct chunks** at generation and after authoritative updates. All **2,048 snapshot pairs** matched byte for byte. A separate ARM-only run matched at generation and differed at 139 coordinates after simulation. The sample cannot guarantee agreement in other worlds. [See the trials](benchmarks/x64-arm64/trials.csv) and [reproduction method](benchmarks/REPRODUCE.md).
 
-## 开服前请了解
+## Before hosting
 
-- **种子会到达授权客户端。** 生成算法要使用世界种子，传输加密无法让玩家的设备对种子保密。必须向玩家保密种子的世界请勿使用这一模式。
-- **客户端可以被分析。** 签名用于验证身份，混淆只能增加分析成本。无法保证阻止人工或 AI 辅助逆向、修改客户端或仿制兼容服。原服私钥不随发行版提供。
-- **仅用于新测试世界。** V5 的装饰与原版有差异。复核失败可能断开连接。先备份，避免直接套用正式存档。[安全与信任边界](SECURITY.md)
+- **Authorized clients receive the world seed.** Encryption protects data in transit. Players control the receiving device. Choose a different mode if the seed must stay secret.
+- **Clients can be inspected.** Signatures authenticate an identity. Obfuscation cannot prevent manual or AI-assisted analysis, modification or compatible server implementations. The release excludes private keys.
+- **Use a new test world.** V5 decoration differs from vanilla. A failed baseline check can disconnect the client. [Security and trust boundaries](SECURITY.md)
 
-## 哪些工作省下来了？
+## How the work is shared
 
-- **少发整块数据。** 双端先核对生成结果，服务端再发送权威世界中实际发生的变化。客户端提交的内容不会写回服务器。
-- **少做重复计算。** 服务端复用正常生成时保留的区块快照。相邻任务共享已完成的装饰依赖，快照编码也复用只读数据。
-- **优先生成玩家附近的区块。** 没有读写冲突的任务可并行执行。服务端根据每刻耗时调整同时放行的任务数。
+- **Network traffic.** Both sides compare the generated baseline. The server supplies authoritative changes and never writes client terrain back to the world.
+- **Repeated work.** The server reuses frozen snapshots from ordinary generation. Neighboring jobs share completed decoration dependencies. The encoder reuses immutable section data.
+- **Scheduling.** Nearby chunks get priority. Independent jobs run in parallel, while the server adjusts concurrency in response to tick time.
 
-## 开始试用
+## Try it
 
-已有配套测试服的玩家只需安装[客户端 JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.0-beta/ABTO-client-0.1.0-beta.jar)。专服使用同版服务端和原有身份。独立开服请为自己的服务器构建配套的两端。
+Update the client and server to `0.1.2-beta` together. The prebuilt pair requires the project test server identity. Protocol 16 is incompatible with protocol 15 in 0.1.1-dev and protocol 14 in [0.1.0 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.0-beta). Roll back both sides together.
 
-先用 JDK 25 在仓库根目录运行以下命令。首条命令编译两端并执行核心测试，第二条命令用 Python 标准库复核已发布的成绩。
+With JDK 25 installed, run the build and the recorded benchmark checks from the repository root.
 
 ```sh
 ./gradlew verify dist
 python3 benchmarks/verify.py
+python3 benchmarks/v15/verify.py
+python3 benchmarks/v16/verify.py
+python3 benchmarks/v16/traffic.py
 ```
 
-联机还需要为自己的服务器生成独立身份并构建配套客户端，详见[试用指南](docs/setup.md)。请在**独立新世界**使用 `abto:ordered_v5`。当前版本没有整块回退。
+For multiplayer, [create your own server identity and paired builds](docs/setup.md). Use `abto:ordered_v5` only in a fresh world. There is no full-chunk fallback.
 
-欢迎在 [Issues](https://github.com/weidakuang/ABTO/issues) 分享不同 CPU、种子和网络环境下的对照数据，尤其是建筑密集区和多人同时探索的结果。
+[Share a test result](https://github.com/weidakuang/ABTO/issues) from your own hardware. Reports from built-up worlds and concurrent exploration are particularly useful.
 
-## 许可与致谢
+## License and credits
 
-ABTO 原创部分采用 [MITNC-1.0 加非商业限制的自定义许可](LICENSE)。允许符合条款的非商业使用、修改与再分发，商业使用须另获书面授权。第 2 节沿用 MITNC-1.0 对 Anthropic 及该节所定义关联主体、代表和系统的排除条款。独立用户可为自身与 Anthropic 无关的目的选择工具，仍须遵守本项目的非商业条件。
+Original ABTO material is source-available under a [custom MITNC-1.0 license with a noncommercial condition](LICENSE). Eligible users may use, modify and redistribute the work for noncommercial purposes subject to the license, including the exclusions in Section 2. Commercial use requires separate written permission. Section 2 excludes Anthropic and the related parties and systems defined there. Independent users may choose their own tools for non-Anthropic purposes, subject to the noncommercial condition.
 
-感谢 C2ME 的并行调度与世界生成优化工作，以及 Jimfs 提供的内存文件系统。[第三方代码和许可](THIRD_PARTY.md) 单独适用。
+Thanks to C2ME for work on scheduling and world generation and to Jimfs for its in-memory filesystem. [Third-party licenses](THIRD_PARTY.md) apply separately.
 
-ABTO 是独立社区项目，与 Mojang 和 Microsoft 无隶属关系，未获其官方认可。
+ABTO is an independent community project. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.

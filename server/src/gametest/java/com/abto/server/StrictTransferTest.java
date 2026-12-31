@@ -147,8 +147,8 @@ public final class StrictTransferTest {
                     if(p.context.revision()==0&&!p.matched)return;
                     if(p.context.revision()==1) {
                         Frames.Message catchup=wire.stream().filter(v->v instanceof Frames.Message m&&m.type()==Frames.INITIAL_UPDATES).map(v->(Frames.Message)v).findFirst().orElseThrow();
-                        var input=Binary.input(catchup.body());var ctx=Protocol.decodeOffer(s.config,p.id,Binary.bytes(input,1024));
-                        byte[] changes=Compression.decompress(Binary.bytes(input,Snapshot.MAX_BYTES),Snapshot.MAX_BYTES);Binary.end(input);
+                        var ctx=Correction.context(s.config,p.id,p.previousContext,catchup.body());
+                        byte[] changes=Correction.expand(candidate.join(),catchup.body());
                         var reconstructedInitial=InitialChanges.apply(candidate.join(),changes,level.registryAccess());
                         var result=com.abto.gametest.DeterminismAuditTest.compare(captured,reconstructedInitial,level.registryAccess(),level.getMinSectionY(),level.getSectionsCount());
                         check(Boolean.TRUE.equals(result.get("equal")),"catch-up does not reconstruct captured authority");

@@ -15,7 +15,12 @@ import net.minecraft.world.level.chunk.status.*;
 public final class WorldgenPriorities {
     // Synthetic request kind only; expanded results always contain native stages.
     private static final int SEND_READY=ChunkStatus.getStatusList().size();
-    private record Node(ServerLevel level,int x,int z,int stage){}
+    private record Node(ServerLevel level,int x,int z,int stage){
+        @Override public int hashCode(){
+            int h=level.hashCode() ^ x*0x9e3779b9 ^ z*0x85ebca6b ^ stage*0xc2b2ae35;
+            return h^(h>>>16);
+        }
+    }
     private static volatile InheritedPriorities<Node> priorities;
     private static ExecutorService calculator;
     private WorldgenPriorities(){}
@@ -100,7 +105,7 @@ public final class WorldgenPriorities {
             }else includePlan(expansion,key.x,key.z,key.stage,priority,order);
             remaining-=expansion.count-beforeCount;
         }
-        var result=new HashMap<Node,Integer>();
+        var result=HashMap.<Node,Integer>newHashMap(65536-remaining);
         byLevel.forEach((level,expansion)->{
             for(int stage=1;stage<expansion.visited.length;stage++) {
                 var entries=expansion.visited[stage].long2IntEntrySet().fastIterator();
@@ -174,17 +179,27 @@ public final class WorldgenPriorities {
         final Long2IntOpenHashMap[] visited=new Long2IntOpenHashMap[ChunkStatus.getStatusList().size()];
         final LongArrayList positions=new LongArrayList();
         final IntArrayList stages=new IntArrayList();
+        private final long[] nearby=new long[visited.length*256];
+        private int originX,originZ;
         int count,limit;
         Expansion(){for(int i=0;i<visited.length;i++){visited[i]=new Long2IntOpenHashMap();visited[i].defaultReturnValue(Integer.MAX_VALUE);}}
         void admit(int x,int z,int stage,int priority){
             if(assign(x,z,stage,priority)){positions.add(ChunkPos.pack(x,z));stages.add(stage);}
         }
         boolean assign(int x,int z,int stage,int priority){
-            if(stage==0)return false;long position=ChunkPos.pack(x,z);var seen=visited[stage];
-            int previous=seen.get(position);
-            if(previous<=priority||previous==Integer.MAX_VALUE&&count>=limit)return false;
-            if(previous==Integer.MAX_VALUE)count++;
-            seen.put(position,priority);return true;
+            if(stage==0||count>=limit||priority==Integer.MAX_VALUE)return false;
+            if(count==0){originX=x-64;originZ=z-64;}
+            int dx=x-originX,dz=z-originZ;
+            long position=ChunkPos.pack(x,z);
+            // Roots are expanded in ascending score order, so the first visit wins.
+            if(((dx|dz) & ~127)==0){
+                int word=stage*256+dz*2+(dx>>>6);
+                long bit=1L<<(dx&63);
+                if((nearby[word]&bit)!=0)return false;
+                nearby[word]|=bit;
+                visited[stage].put(position,priority);
+            }else if(visited[stage].putIfAbsent(position,priority)!=Integer.MAX_VALUE)return false;
+            count++;return true;
         }
     }
 }

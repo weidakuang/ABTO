@@ -1,0 +1,4 @@
+run,transport,seed,view,square,installed,extra,download,upload
+20261231-211556-controlled-chunks,tcp-loopback,0,22,32,1024,56,6394247,3470
+20261231-211848-controlled-chunks,tcp-loopback,0,22,32,1024,56,6407308,4640
+20261231-212145-controlled-chunks,tcp-loopback,0,22,32,1024,59,6428221,3561

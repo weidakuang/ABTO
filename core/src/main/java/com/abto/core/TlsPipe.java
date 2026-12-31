@@ -46,10 +46,28 @@ public final class TlsPipe implements AutoCloseable {
     public synchronized void send(Frames.Message message) {
         if (closed) return;
         try {
-            byte[] bytes = message.encode();
-            if ((long)queuedBytes + bytes.length > 2L * Frames.MAX_FRAME) throw new IOException("TLS outgoing limit");
-            queuedBytes += bytes.length; outgoing.add(ByteBuffer.wrap(bytes)); pump();
+            var buffer = reserve(message.wireSize());
+            message.put(buffer);
+            enqueue(buffer);
         } catch (Throwable error) { fail(error); }
+    }
+    public synchronized void sendBatch(List<Frames.Message> messages) {
+        if (closed || messages.isEmpty()) return;
+        try {
+            if (messages.size() > Protocol.MAX_CANDIDATE_WINDOW) throw new IOException("batch size");
+            int size = 0;
+            for (var message : messages) size = Math.addExact(size, message.wireSize());
+            var buffer = reserve(size);
+            for (var message : messages) message.put(buffer);
+            enqueue(buffer);
+        } catch (Throwable error) { fail(error); }
+    }
+    private ByteBuffer reserve(int bytes) throws IOException {
+        if ((long)queuedBytes + bytes > 2L * Frames.MAX_FRAME) throw new IOException("TLS outgoing limit");
+        return ByteBuffer.allocate(bytes);
+    }
+    private void enqueue(ByteBuffer buffer) throws IOException {
+        buffer.flip(); queuedBytes += buffer.remaining(); outgoing.add(buffer); pump();
     }
     private void pump() throws IOException {
         if (delegated || closed) return;

@@ -74,7 +74,7 @@ public final class StrictTransfers {
             p.preparing=true;
             var baseline=p.baseline;var authority=p.authority;
             CompletableFuture.supplyAsync(()->{
-                try{return Compression.compress(com.abto.minecraft.AuthorityChanges.between(baseline,authority,p.level.registryAccess()),6);}
+                try{return Correction.compress(baseline,com.abto.minecraft.AuthorityChanges.between(baseline,authority,p.level.registryAccess()));}
                 catch(Exception e){throw new CompletionException(e);}
             },ServerRuntime.pools().codec).whenComplete((updates,error)->{
                 var owner=ServerRuntime.server();if(owner==null)return;owner.execute(()->{
@@ -84,7 +84,7 @@ public final class StrictTransfers {
                     p.previousContext=p.context;p.previousProof=p.proof;p.proof=null;
                     p.context=Protocol.offer(s.config,p.id,p.context.dimension(),p.context.x(),p.context.z(),1,Proof.randomKey());
                     Measurements.journey(p.context,"server_updates_ready");
-                    s.send(new Frames.Message(Frames.INITIAL_UPDATES,p.id,Binary.write(out->{Binary.bytes(out,Protocol.encodeOffer(p.context));Binary.bytes(out,updates);})));
+                    s.send(new Frames.Message(Frames.INITIAL_UPDATES,p.id,Correction.encode(p.context,updates)));
                     Measurements.pipeline("initial_native_updates",p.offeredAt);
                 });
             });return;
@@ -173,13 +173,14 @@ public final class StrictTransfers {
         }
         // The server decides urgency from the authoritative position, never a client flag.
         var priority=priority(s);
-        for(var p:s.initials.values().stream().filter(v->v.rebuildBaseline&&v.generation==null).sorted(priority).toList()){
+        for(var p:s.offeredById.values().stream().filter(v->v.rebuildBaseline&&v.generation==null).sorted(priority).toList()){
             var work=ServerRuntime.tryIndependentBaseline(p.level.dimension().identifier().toString(),(int)p.position,(int)(p.position>>32));
             if(work==null)break;
             p.rebuildBaseline=false;awaitBaseline(s,p,work);
         }
         if(waiting==0||s.demand.isEmpty()||!s.credits.available()||!s.transfers.available())return;
-        for(var p:s.initials.values().stream().filter(v->v.id==0&&s.demand.containsKey(v.position)).sorted(priority).toList()) {
+        var batch=new ArrayList<Frames.Message>();
+        for(var p:s.demand.keySet().stream().map(s.initials::get).filter(v->v!=null&&v.id==0).sorted(priority).toList()) {
             if(!s.credits.available()||!s.transfers.available())break;
             boolean urgent=playerPos.getChessboardDistance((int)p.position,(int)(p.position>>32))<=3;
             // Extra urgency capacity (if available) is never spent on background work.
@@ -195,11 +196,12 @@ public final class StrictTransfers {
             s.transfers.reserve(p.id,p.offeredAt);
             awaitBaseline(s,p,p.generation);
             var chunk=p.level.getChunkSource().chunkMap.getChunkToSend(p.position);if(chunk!=null)capture(s,p,chunk);
-            s.send(new Frames.Message(Frames.OFFER,p.id,Protocol.encodeOffer(p.context)));
+            batch.add(new Frames.Message(Frames.OFFER,p.id,Protocol.encodeOffer(p.context)));
             Measurements.pipeline("interest_to_offer",p.created);
             Measurements.pipeline("strict_offered",p.offeredAt);
             if(urgent)Measurements.pipeline("urgent_offered",p.offeredAt);
         }
+        if(!s.closed&&!batch.isEmpty())s.sendOffers(batch);
     }
     private static void awaitBaseline(ServerRuntime.Session s,Initial p,CompletableFuture<ServerRuntime.Baseline> work){
         p.generation=work;
@@ -213,6 +215,20 @@ public final class StrictTransfers {
     }
     public static boolean enabled(ServerPlayer player) {
         var session=ServerRuntime.session(player);return session!=null&&session.strict;
+    }
+    public static List<LevelChunk> select(ServerPlayer player,ChunkMap map,it.unimi.dsi.fastutil.longs.LongSet pending,ChunkPos origin,int limit){
+        var session=ServerRuntime.session(player);
+        if(session==null||!session.strict||session.closed||limit<=0)return List.of();
+        var ready=new ArrayList<LevelChunk>();
+        for(var item:session.offeredById.values()){
+            if(!item.matched||!pending.contains(item.position)||item.level!=player.level())continue;
+            var chunk=map.getChunkToSend(item.position);
+            if(chunk!=null&&chunk.getLevel()==item.level)ready.add(chunk);
+        }
+        ready.sort(Comparator.comparingInt(chunk->origin.distanceSquared(chunk.getPos())));
+        if(ready.size()>limit)ready.subList(limit,ready.size()).clear();
+        for(var chunk:ready)pending.remove(chunk.getPos().pack());
+        return ready;
     }
     public static boolean ready(ServerPlayer player,LevelChunk chunk) {
         var s=ServerRuntime.session(player);if(s==null||!s.strict)return true;

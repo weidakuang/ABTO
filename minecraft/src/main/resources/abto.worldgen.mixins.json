@@ -50,6 +50,7 @@
     "GradientDensityAccess",
     "DensityMappingMixin",
     "AquiferMixin",
+    "OreVisitsMixin",
     "RandomizedStateProviderMixin",
     "TemplatePaletteMixin",
     "FeatureStepCacheMixin",

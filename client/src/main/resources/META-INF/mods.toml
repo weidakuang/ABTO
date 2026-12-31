@@ -3,7 +3,7 @@ loaderVersion="[65,66)"
 license="LicenseRef-ABTO-MITNC-1.0-NonCommercial"
 [[mods]]
 modId="abto"
-version="0.1.0-beta"
+version="0.1.2-beta"
 displayName="ABTO Client (Beta)"
 description='''Generate chunks on both ends and synchronize server-verified changes.'''
 [[dependencies.abto]]

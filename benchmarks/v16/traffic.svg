@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 246" width="920" height="246" role="img" aria-labelledby="title desc">
+<title id="title">Game traffic for 1,024 new chunks</title>
+<desc id="desc">Three-run medians of bidirectional TCP payload. The first two rows are historical. Protocols 15 and 16 were tested in alternating order on one Mac.</desc>
+<rect width="920" height="246" rx="12" fill="#102635"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="16">
+<text x="26" y="33" font-size="13" fill="#bcd2dc" font-weight="bold" letter-spacing="1.4">GAME TCP PAYLOAD   /   1,024 CHUNKS</text>
+<text x="894" y="33" font-size="13" fill="#bcd2dc" text-anchor="end">3 runs per build · median · decimal MB</text>
+<text x="26" y="72" font-weight="bold" fill="#effaff">Forge</text>
+<rect x="178" y="58" width="582.000" height="18" rx="3" fill="#9cb4c5"/>
+<text x="894" y="72" font-weight="bold" text-anchor="end" fill="#9cb4c5">6.412 MB</text>
+<text x="26" y="111" font-weight="bold" fill="#effaff">ABTO  0.1.0</text>
+<rect x="178" y="97" width="191.028" height="18" rx="3" fill="#9cb4c5"/>
+<text x="894" y="111" font-weight="bold" text-anchor="end" fill="#9cb4c5">2.105 MB</text>
+<path d="M26 129 H894" stroke="#38505e"/>
+<text x="26" y="160" font-weight="bold" fill="#effaff">ABTO  0.1.1</text>
+<rect x="178" y="146" width="153.777" height="18" rx="3" fill="#81b5e4"/>
+<text x="894" y="160" font-weight="bold" text-anchor="end" fill="#81b5e4">1.694 MB</text>
+<text x="26" y="199" font-weight="bold" fill="#effaff">ABTO  0.1.2</text>
+<rect x="178" y="185" width="142.750" height="18" rx="3" fill="#57e0be"/>
+<text x="894" y="199" font-weight="bold" text-anchor="end" fill="#57e0be">1.573 MB</text>
+<text x="26" y="229" font-size="13" fill="#bcd2dc">Forge and 0.1.0 are historical references. 0.1.1 and 0.1.2 were tested in alternating order on one M4.</text>
+</g></svg>

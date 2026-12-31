@@ -30,6 +30,20 @@ class TlsTest {
             assertTrue(errors.isEmpty(),errors.toString());assertArrayEquals(data,received.getFirst().body());
             client.send(new Frames.Message(Frames.PROOF,1,new byte[64]));pump(server,client,c2s,s2c);
             assertEquals(64,received.getLast().body().length);assertTrue(errors.isEmpty(),errors.toString());
+            var batch=new ArrayList<Frames.Message>();
+            for(int id=1;id<=32;id++){
+                batch.add(new Frames.Message(Frames.PROOF,id,new byte[64]));
+                batch.add(new Frames.Message(Frames.RELEASE,id,new byte[0]));
+            }
+            int prior=received.size();
+            client.sendBatch(batch);assertEquals(1,c2s.size());
+            pump(server,client,c2s,s2c);
+            assertEquals(prior+batch.size(),received.size());
+            for(int i=0;i<batch.size();i++){
+                var expected=batch.get(i);var actual=received.get(prior+i);
+                assertEquals(expected.type(),actual.type());assertEquals(expected.request(),actual.request());
+                assertArrayEquals(expected.body(),actual.body());
+            }
             byte[] manifest=new byte[Baseline.MAX_BYTES+32];new Random(2).nextBytes(manifest);
             client.send(new Frames.Message(Frames.BASELINE,1,manifest));pump(server,client,c2s,s2c);
             assertArrayEquals(manifest,received.getLast().body());assertTrue(errors.isEmpty(),errors.toString());

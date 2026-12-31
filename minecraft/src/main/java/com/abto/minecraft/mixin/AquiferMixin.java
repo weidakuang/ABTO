@@ -117,7 +117,10 @@ public abstract class AquiferMixin implements com.abto.minecraft.AirCells.Fluid 
             return SharedConstants.DEBUG_DISABLE_FLUID_GENERATION ? Blocks.AIR.defaultBlockState() : Blocks.LAVA.defaultBlockState();
         }
 
-        abto$nearest(posX, posY, posZ);
+        if(abto$centers!=null && abto$centers.length<=12288 && posY>=-1984 && posY<=1984
+                && posX>=-30000000 && posX<=30000000 && posZ>=-30000000 && posZ<=30000000)
+            abto$fastNearest(posX,posY,posZ);
+        else abto$nearest(posX, posY, posZ);
         int distanceSqr1 = abto$distance1;
         int distanceSqr2 = abto$distance2;
         int distanceSqr3 = abto$distance3;
@@ -186,6 +189,34 @@ public abstract class AquiferMixin implements com.abto.minecraft.AirCells.Fluid 
 
             return actualFluidState;
         }
+    }
+
+    @Unique
+    private void abto$fastNearest(int x,int y,int z) {
+        int start=getIndex(gridX(x-5),gridY(y+1)-1,gridZ(z-5));
+        int pitch=gridSizeX, plane=pitch*gridSizeZ;
+        int a=Integer.MAX_VALUE,b=a,c=a,d=a;
+        int[] points=abto$centers;
+        int rank=11;
+        for(int side=0;side<2;side++){
+            int base=start+side;
+            for(int row=0;row<3;row++,base+=plane){
+                for(int column=0;column<2;column++){
+                    int index=base+column*pitch;
+                    int p=3*index;
+                    int dx=points[p]-x,dy=points[p+1]-y,dz=points[p+2]-z;
+                    int v=((dx*dx+dy*dy+dz*dz)<<16)|(rank--<<12)|index;
+                    int t=Math.max(v,a);a=Math.min(v,a);
+                    int u=Math.max(t,b);b=Math.min(t,b);
+                    int w=Math.max(u,c);c=Math.min(u,c);
+                    d=Math.min(w,d);
+                }
+            }
+        }
+        abto$distance1=a>>>16; abto$index1=a&4095;
+        abto$distance2=b>>>16; abto$index2=b&4095;
+        abto$distance3=c>>>16; abto$index3=c&4095;
+        abto$distance4=d>>>16; abto$index4=d&4095;
     }
 
     @Unique

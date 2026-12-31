@@ -248,9 +248,14 @@ public final class MemoryGeneration implements AutoCloseable {
                     if(!tasks.interested(center))return CompletableFuture.completedFuture(null);
                     var access=value.orElse(null);
                     if(access==null)throw new IllegalStateException("candidate chunk unloaded before publication");
-                    var chunk=access instanceof LevelChunk full?full:new LevelChunk(level,(ProtoChunk)access,null);
-                    for(var pos:List.copyOf(chunk.getBlockEntitiesPos()))chunk.getBlockEntity(pos);
-                    var copy=ChunkSnapshots.capture(chunk,level.getLightEngine()).withDeferredLighting();
+                    ChunkSnapshots.Capture copy;
+                    if(access instanceof ProtoChunk proto&&!(access instanceof ImposterProtoChunk)){
+                        copy=ChunkSnapshots.pristine(proto,level);
+                    }else{
+                        var chunk=access instanceof ImposterProtoChunk wrapped?wrapped.getWrapped():(LevelChunk)access;
+                        for(var pos:List.copyOf(chunk.getBlockEntitiesPos()))chunk.getBlockEntity(pos);
+                        copy=ChunkSnapshots.unlit(chunk);
+                    }
                     var registry=level.registryAccess();
                     // Hold this batch/world until encoding AND owner publication complete.
                     // Closing cancels subscribers, not the cleanup needed by these futures.

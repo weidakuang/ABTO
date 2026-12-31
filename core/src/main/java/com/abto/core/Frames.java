@@ -17,8 +17,15 @@ public final class Frames {
         }
         public void erase(){java.util.Arrays.fill(body,(byte)0);}
         @Override public byte[] body() { return body.clone(); }
+        private boolean compact(){return request<=65535 && body.length<1024;}
+        int wireSize(){return (compact()?4:13)+body.length;}
+        void put(ByteBuffer wire) {
+            if(compact())wire.putInt(Integer.MIN_VALUE | (type<<26) | (body.length<<16) | (int)request);
+            else wire.putInt(body.length+9).put((byte)type).putLong(request);
+            wire.put(body);
+        }
         public byte[] encode() {
-            return Binary.write(out -> { out.writeInt(body.length + 9); out.writeByte(type); out.writeLong(request); out.write(body); });
+            var wire=ByteBuffer.allocate(wireSize());put(wire);return wire.array();
         }
     }
     private final ByteBuffer header = ByteBuffer.allocate(4);
@@ -33,8 +40,14 @@ public final class Frames {
                 copy(input, header);
                 if (header.hasRemaining()) return;
                 header.flip(); int n = header.getInt(); header.clear();
-                if (n < 9 || n > limit) throw new IOException("frame limit");
-                body = ByteBuffer.allocate(n);
+                if (n < 0) {
+                    int type = (n >>> 26) & 31, length = (n >>> 16) & 1023;
+                    if (type < HELLO || type > AUTHORIZE || length + 9 > limit) throw new IOException("short frame limit/type");
+                    body = ByteBuffer.allocate(length + 9).put((byte)type).putLong(n & 65535);
+                } else {
+                    if (n < 9 || n > limit) throw new IOException("frame limit");
+                    body = ByteBuffer.allocate(n);
+                }
             }
             copy(input, body);
             if (!body.hasRemaining()) {

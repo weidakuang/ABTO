@@ -100,7 +100,13 @@ public final class ChunkSnapshots {
         }catch(RuntimeException error){throw new IOException("invalid packed baseline",error);}
         finally{data.release();}
     }
+    public static Capture unlit(LevelChunk chunk) {
+        return freeze(chunk,null);
+    }
     public static Capture capture(LevelChunk chunk,LevelLightEngine lighting) {
+        return freeze(chunk,java.util.Objects.requireNonNull(lighting));
+    }
+    private static Capture freeze(LevelChunk chunk,LevelLightEngine lighting) {
         var sections=Arrays.stream(chunk.getSections()).map(LevelChunkSection::copy).toArray(LevelChunkSection[]::new);
         if(sections.length>128)throw new IllegalArgumentException("unsupported dimension height");
         var heights=new EnumMap<Heightmap.Types,long[]>(Heightmap.Types.class);
@@ -111,6 +117,7 @@ public final class ChunkSnapshots {
             entities.add(new BlockEntityData((pos.getX()&15)<<4|pos.getZ()&15,pos.getY(),BuiltInRegistries.BLOCK_ENTITY_TYPE.getId(entity.getType()),entity.getUpdateTag(chunk.getLevel().registryAccess()).copy()));
         }
         entities.sort(Comparator.comparingInt(BlockEntityData::y).thenComparingInt(BlockEntityData::packedXZ));
+        if(lighting==null)return new Capture(chunk.getPos().x(),chunk.getPos().z(),chunk.getMinSectionY(),sections,heights,List.copyOf(entities),new byte[6]);
         var light=new FriendlyByteBuf(Unpooled.buffer());
         try {
             new ClientboundLightUpdatePacketData(chunk.getPos(),lighting,null,null).write(light);

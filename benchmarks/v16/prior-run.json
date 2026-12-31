@@ -1,0 +1,108 @@
+{
+  "state_registry_equal": true,
+  "center": [
+    65536,
+    65536
+  ],
+  "square": 32,
+  "phases": {
+    "pristine": {
+      "different": 0,
+      "counts": {
+        "compared": 1024
+      },
+      "examples": [],
+      "common_block_changes": []
+    },
+    "authority": {
+      "different": 85,
+      "counts": {
+        "compared": 1024,
+        "different": 85,
+        "lighting": 24,
+        "blocks": 9906,
+        "heightmaps": 4
+      },
+      "examples": [
+        [
+          65527,
+          65526
+        ],
+        [
+          65530,
+          65530
+        ],
+        [
+          65530,
+          65531
+        ],
+        [
+          65530,
+          65532
+        ],
+        [
+          65530,
+          65533
+        ]
+      ],
+      "common_block_changes": [
+        [
+          [
+            "Block{minecraft:jungle_leaves}[distance=2,persistent=false,waterlogged=false]",
+            "Block{minecraft:jungle_leaves}[distance=3,persistent=false,waterlogged=false]"
+          ],
+          1748
+        ],
+        [
+          [
+            "Block{minecraft:jungle_leaves}[distance=3,persistent=false,waterlogged=false]",
+            "Block{minecraft:jungle_leaves}[distance=4,persistent=false,waterlogged=false]"
+          ],
+          1313
+        ],
+        [
+          [
+            "Block{minecraft:oak_leaves}[distance=2,persistent=false,waterlogged=false]",
+            "Block{minecraft:oak_leaves}[distance=3,persistent=false,waterlogged=false]"
+          ],
+          1223
+        ],
+        [
+          [
+            "Block{minecraft:oak_leaves}[distance=3,persistent=false,waterlogged=false]",
+            "Block{minecraft:oak_leaves}[distance=4,persistent=false,waterlogged=false]"
+          ],
+          1094
+        ],
+        [
+          [
+            "Block{minecraft:jungle_leaves}[distance=1,persistent=false,waterlogged=false]",
+            "Block{minecraft:jungle_leaves}[distance=2,persistent=false,waterlogged=false]"
+          ],
+          1050
+        ],
+        [
+          [
+            "Block{minecraft:oak_leaves}[distance=1,persistent=false,waterlogged=false]",
+            "Block{minecraft:oak_leaves}[distance=2,persistent=false,waterlogged=false]"
+          ],
+          677
+        ],
+        [
+          [
+            "Block{minecraft:oak_leaves}[distance=4,persistent=false,waterlogged=false]",
+            "Block{minecraft:oak_leaves}[distance=5,persistent=false,waterlogged=false]"
+          ],
+          600
+        ],
+        [
+          [
+            "Block{minecraft:jungle_leaves}[distance=4,persistent=false,waterlogged=false]",
+            "Block{minecraft:jungle_leaves}[distance=5,persistent=false,waterlogged=false]"
+          ],
+          581
+        ]
+      ]
+    }
+  }
+}

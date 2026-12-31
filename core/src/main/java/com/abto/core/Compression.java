@@ -9,18 +9,25 @@ public final class Compression {
         return compress(bytes,3);
     }
     public static byte[] compress(byte[] bytes,int level) {
+        return compress(bytes,0,bytes.length,level);
+    }
+    static byte[] compress(byte[] bytes,int offset,int length,int level){
         var deflater = new Deflater(level);
         try {
-            deflater.setInput(bytes); deflater.finish();
+            deflater.setInput(bytes,offset,length); deflater.finish();
             var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
             while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer));
             return out.toByteArray();
         } finally { deflater.end(); }
     }
     public static byte[] decompress(byte[] bytes, int limit) throws IOException {
+        return decompress(bytes,0,bytes.length,limit,null);
+    }
+    static byte[] decompress(byte[] bytes,int offset,int length,int limit,byte[] prefix) throws IOException {
         var inflater = new Inflater();
         try {
-            inflater.setInput(bytes); var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
+            inflater.setInput(bytes,offset,length); var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
+            if(prefix!=null)out.write(prefix);
             while (!inflater.finished()) {
                 int n = inflater.inflate(buffer);
                 if (out.size() + (long)n > limit) throw new IOException("decompression limit");

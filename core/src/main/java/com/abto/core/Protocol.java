@@ -5,7 +5,7 @@ import java.util.*;
 
 /** Strict, versioned application records carried inside authenticated TLS. */
 public final class Protocol {
-    public static final int VERSION=14;
+    public static final int VERSION=16;
     /** Live transfers, not CPU threads. Lets generation overlap proof/update round trips. */
     public static final int MAX_CANDIDATE_WINDOW=64;
     private Protocol() {}
@@ -43,10 +43,23 @@ public final class Protocol {
     public static Proof.Context offer(Config c,long request,String dimension,int x,int z,long revision,byte[] challenge) {
         return new Proof.Context(c.session,c.player,c.world,dimension,x,z,request,revision,c.fingerprint,challenge);
     }
-    public static byte[] encodeOffer(Proof.Context c){return Binary.write(o->{Binary.string(o,c.dimension());o.writeInt(c.x());o.writeInt(c.z());o.writeLong(c.revision());o.write(c.challenge());});}
+    public static byte[] encodeOffer(Proof.Context c) {
+        return Binary.write(o->{
+            boolean compact=c.dimension().equals("minecraft:overworld")&&(c.revision()==0||c.revision()==1);
+            o.writeByte(compact?(int)c.revision():2);
+            if(!compact){Binary.string(o,c.dimension());o.writeLong(c.revision());}
+            o.writeInt(c.x());o.writeInt(c.z());o.write(c.challenge());
+        });
+    }
     public static Proof.Context decodeOffer(Config c,long request,byte[] bytes)throws IOException {
-        if(request<=0)throw new IOException("request id");var i=Binary.input(bytes);
-        var context=offer(c,request,Binary.string(i,256),i.readInt(),i.readInt(),i.readLong(),fixed(i,32));Binary.end(i);return context;
+        if(request<=0)throw new IOException("request id");
+        var i=Binary.input(bytes);
+        int tag=i.readUnsignedByte();
+        if(tag>2)throw new IOException("offer tag");
+        String dimension=tag==2?Binary.string(i,256):"minecraft:overworld";
+        long revision=tag==2?i.readLong():tag;
+        var context=offer(c,request,dimension,i.readInt(),i.readInt(),revision,fixed(i,32));
+        Binary.end(i);return context;
     }
     public record Attestation(byte[] digest,byte[] mac) {
         public Attestation {digest=digest.clone();mac=mac.clone();if(digest.length!=32||mac.length!=32)throw new IllegalArgumentException();}

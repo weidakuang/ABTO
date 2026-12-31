@@ -70,10 +70,12 @@ public final class InitialChanges {
                         if((pos.getX()>>4)!=l.x||(pos.getZ()>>4)!=l.z||s<0||s>=l.count)throw new IllegalArgumentException("block update outside offered chunk");
                         chunks[s].setBlockState(pos.getX()&15,pos.getY()&15,pos.getZ()&15,state);touched.set(s);
                     });
-                } else if(type==2) {
+                } else if(type==2||type==4) {
                     if(light)throw new IOException("duplicate light update");light=true;
                     int x=buf.readVarInt(),z=buf.readVarInt();if(x!=l.x||z!=l.z)throw new IOException("light update outside offered chunk");
-                    byte[] data=new byte[buf.readableBytes()];buf.readBytes(data);validateLight(data,l.count+2);
+                    byte[] data=new byte[buf.readableBytes()];buf.readBytes(data);
+                    if(type==4)data=LightPacking.unpack(data,l.count+2);
+                    validateLight(data,l.count+2);
                     parts.put(255,data);
                 } else if(type==3) {
                     if(biomes||buf.readVarInt()!=1)throw new IOException("invalid biome update count");biomes=true;

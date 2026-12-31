@@ -52,10 +52,14 @@ public final class InheritedPriorities<K> implements AutoCloseable {
             while(true){
                 List<Input<K>> inputs;long version;
                 synchronized(this){if(closed){scheduled=false;return;}version=revision;inputs=List.copyOf(owners.values());}
-                var merged=new HashMap<K,Integer>();
+                Map<K,Integer> merged=new HashMap<>();
                 int cacheBudget=MAX_EXPANDED_KEYS;
                 for(var input:inputs){
                     if(input.expanded==null)input.expanded=Map.copyOf(expand.apply(input.roots));
+                    if(inputs.size()==1&&input.expanded.size()<=MAX_EXPANDED_KEYS){
+                        merged=input.expanded;
+                        break;
+                    }
                     for(var entry:input.expanded.entrySet()){
                         if(merged.size()<MAX_EXPANDED_KEYS||merged.containsKey(entry.getKey()))
                             merged.merge(entry.getKey(),entry.getValue(),Math::min);
@@ -63,10 +67,11 @@ public final class InheritedPriorities<K> implements AutoCloseable {
                     cacheBudget-=input.expanded.size();
                     if(cacheBudget<0)input.expanded=null;
                 }
+                var snapshot=Map.copyOf(merged);
                 synchronized(this){
                     if(closed){scheduled=false;return;}
                     if(version!=revision)continue; // Retired input must never reappear.
-                    published=Map.copyOf(merged);scheduled=false;
+                    published=snapshot;scheduled=false;
                 }
                 changed.run();return;
             }

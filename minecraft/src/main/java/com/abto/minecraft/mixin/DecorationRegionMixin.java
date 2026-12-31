@@ -2,31 +2,34 @@ package com.abto.minecraft.mixin;
 
 import com.abto.minecraft.TiledNoiseGenerator;
 import net.minecraft.server.level.*;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.core.Holder;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.*;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(WorldGenRegion.class)
-public abstract class DecorationRegionMixin {
+public abstract class DecorationRegionMixin implements WorldGenLevel {
     @Shadow @Final private int centerChunkX,centerChunkZ;
     @Shadow @Final private ServerLevel level;
     @Shadow @Final private ChunkStep generatingStep;
     @Unique private ChunkAccess[] abto$neighbors;
 
-    @Inject(method="getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
-        at=@At("HEAD"),cancellable=true,require=1)
-    private void abto$biomeNeighbor(int x,int z,ChunkStatus status,boolean load,CallbackInfoReturnable<ChunkAccess> result){
-        if(status!=ChunkStatus.BIOMES||abto$neighbors==null)return;
-        int dx=x-centerChunkX,dz=z-centerChunkZ;
-        if(dx< -1||dx>1||dz< -1||dz>1)return;
-        var known=abto$neighbors[(dx+1)*3+dz+1];
-        if(known==null)return;
-        // The region resolves all permitted requests to the same maximum stage.
-        var dependencies=generatingStep.directDependencies();
-        int ring=(dx|dz)==0?0:1;
-        if(ring<dependencies.size()&&status.isOrBefore(dependencies.get(ring)))result.setReturnValue(known);
+    @Override public Holder<Biome> getNoiseBiome(int x,int y,int z){
+        var neighbors=abto$neighbors;
+        if(neighbors!=null){
+            int dx=(x>>2)-centerChunkX,dz=(z>>2)-centerChunkZ;
+            if(dx>=-1&&dx<=1&&dz>=-1&&dz<=1){
+                int index=(dx+1)*3+dz+1;
+                var chunk=neighbors[index];
+                var deps=generatingStep.directDependencies();
+                int ring=(dx|dz)==0?0:1;
+                if(chunk!=null&&ring<deps.size()&&ChunkStatus.BIOMES.isOrBefore(deps.get(ring)))return chunk.getNoiseBiome(x,y,z);
+            }
+        }
+        return WorldGenLevel.super.getNoiseBiome(x,y,z);
     }
 
     @Redirect(method="getChunk(II)Lnet/minecraft/world/level/chunk/ChunkAccess;",
