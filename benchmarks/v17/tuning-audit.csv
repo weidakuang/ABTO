@@ -1,0 +1,5 @@
+profile,phase,compared,different,missing,block_states,biome_samples,excluded_outside_target,native_installs_checked
+K,pristine,1024,0,0,100663296,1572864,61,
+K,authority,1024,0,0,100663296,1572864,57,1024
+F,pristine,1024,0,0,100663296,1572864,60,
+F,authority,1024,0,0,100663296,1572864,58,1024
