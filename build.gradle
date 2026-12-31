@@ -6,7 +6,7 @@ plugins { id 'base' }
 ext.abtoProguardTaskClass = Class.forName('proguard.gradle.ProGuardTask',true,buildscript.classLoader)
 allprojects {
     group = 'com.abto'
-    version = '0.1.60-dev'
+    version = '0.1.0-beta'
 }
 tasks.register('verify') { dependsOn ':core:test', ':server:build', ':client:build' }
 tasks.register('dist', Copy) {

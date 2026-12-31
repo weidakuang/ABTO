@@ -12,6 +12,11 @@ os.environ.pop("OPENAI_API_KEY",None)
 
 root = pathlib.Path(__file__).resolve().parents[1]
 jdk = pathlib.Path(os.environ['JAVA_HOME']) / 'bin'
+version, = re.findall(r"(?m)^\s*version\s*=\s*'([0-9A-Za-z.+-]+)'\s*$", (root/'build.gradle').read_text())
+for side in ('client', 'server'):
+    metadata = (root/side/'src/main/resources/META-INF/mods.toml').read_text()
+    if re.findall(r'(?m)^version="([^"]+)"$', metadata) != [version]:
+        raise ValueError(f'{side} mod version does not match Gradle {version}')
 private = root / '.private'
 private.mkdir(mode=0o700, exist_ok=True)
 private.chmod(0o700)
@@ -81,13 +86,16 @@ subprocess.run([str(checkout/'gradlew'),'-p',str(checkout),'verify','dist',':ser
                 '-PabtoAuthorityPublicFile='+str(public),'-PabtoPinFile='+str(private/'public-pin.txt'),'--console=plain',*(['--offline'] if args.offline else [])],check=True)
 release=root/'build'/('protected-development' if args.protected else 'development-release')
 release.mkdir(parents=True, exist_ok=True)
-manifest = {'status': 'DEVELOPMENT; not production acceptance', 'minecraft':'26.2', 'forge':'65.1.3', 'java':25,
+status = 'BETA' if version.endswith('-beta') else 'DEVELOPMENT'
+manifest = {'version':version,'status':status+'; not production acceptance', 'minecraft':'26.2', 'forge':'65.1.3', 'java':25,
             'authoritySpkiSha256':hashlib.sha256(public.read_bytes()).hexdigest(),'serverSpkiSha256':server_pin,'signerSpkiSha256':signer,'restricted':args.protected, 'files':{}}
 for side in ('client','server'):
-    source = checkout/side/'build'/'obfuscated'/f'ABTO-{side}-0.1.60-dev.jar'
+    source = checkout/side/'build'/'obfuscated'/f'ABTO-{side}-{version}.jar'
     verify_mixin_initializers(source, os.environ['JAVA_HOME'])
     with zipfile.ZipFile(source) as jar:
         names = jar.namelist()
+        assert jar.read('META-INF/mods.toml') == (root/side/'src/main/resources/META-INF/mods.toml').read_bytes(), 'mod metadata mismatch'
+        assert f'Implementation-Version: {version}' in jar.read('META-INF/MANIFEST.MF').decode().splitlines(), 'manifest version mismatch'
         assert jar.read('META-INF/NOTICE-ABTO.txt') == (root/'RIGHTS.md').read_bytes(), 'rights notice absent or stale'
         assert jar.read('META-INF/LICENSE-ABTO.txt') == (root/'LICENSE').read_bytes(), 'ABTO license absent or stale'
         assert jar.read('META-INF/THIRD_PARTY.md') == (root/'THIRD_PARTY.md').read_bytes(), 'third-party notice absent or stale'
@@ -131,5 +139,5 @@ for side in ('client','server'):
 for notice in ('LICENSE','RIGHTS.md','THIRD_PARTY.md'):
     shutil.copy2(root/notice,release/notice)
 workspace.cleanup()
-print('Signed DEVELOPMENT artifacts:',release)
+print('Signed',status,'artifacts:',release)
 print('Private identity stays in .private; never distribute that directory.')

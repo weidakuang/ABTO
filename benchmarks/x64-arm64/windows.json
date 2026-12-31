@@ -1,0 +1,453 @@
+{
+  "a1": {
+    "client_epoch_ns": {
+      "start": 1798726475331894666,
+      "first_chunk": 1798726480231459458,
+      "visible_player_chunk": 1798726480252249250,
+      "nearby_7x7_ready": 1798726481370689708,
+      "installed_target": 1798726497219428333
+    },
+    "before": [
+      {
+        "rtt_ms": 24.727,
+        "remote_minus_local_ms": 321.531392
+      },
+      {
+        "rtt_ms": 22.272,
+        "remote_minus_local_ms": 321.968384
+      },
+      {
+        "rtt_ms": 25.45,
+        "remote_minus_local_ms": 321.215232
+      },
+      {
+        "rtt_ms": 21.518,
+        "remote_minus_local_ms": 321.948416
+      },
+      {
+        "rtt_ms": 22.188,
+        "remote_minus_local_ms": 320.964352
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 53.611,
+        "remote_minus_local_ms": 343.134976
+      },
+      {
+        "rtt_ms": 26.229,
+        "remote_minus_local_ms": 325.142784
+      },
+      {
+        "rtt_ms": 29.694,
+        "remote_minus_local_ms": 325.786624
+      },
+      {
+        "rtt_ms": 28.581,
+        "remote_minus_local_ms": 325.426432
+      },
+      {
+        "rtt_ms": 30.207,
+        "remote_minus_local_ms": 330.72256
+      }
+    ]
+  },
+  "v1": {
+    "client_epoch_ns": {
+      "start": 1798726545705670666,
+      "first_chunk": 1798726553235204583,
+      "visible_player_chunk": 1798726553379205333,
+      "nearby_7x7_ready": 1798726553853446541,
+      "installed_target": 1798726568655526375
+    },
+    "before": [
+      {
+        "rtt_ms": 26.389,
+        "remote_minus_local_ms": 328.933888
+      },
+      {
+        "rtt_ms": 26.64,
+        "remote_minus_local_ms": 329.373184
+      },
+      {
+        "rtt_ms": 23.785,
+        "remote_minus_local_ms": 328.684288
+      },
+      {
+        "rtt_ms": 25.476,
+        "remote_minus_local_ms": 327.000064
+      },
+      {
+        "rtt_ms": 23.95,
+        "remote_minus_local_ms": 326.2272
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 30.746,
+        "remote_minus_local_ms": 333.857792
+      },
+      {
+        "rtt_ms": 31.897,
+        "remote_minus_local_ms": 327.762944
+      },
+      {
+        "rtt_ms": 22.574,
+        "remote_minus_local_ms": 332.53632
+      },
+      {
+        "rtt_ms": 21.622,
+        "remote_minus_local_ms": 332.1472
+      },
+      {
+        "rtt_ms": 22.188,
+        "remote_minus_local_ms": 332.579328
+      }
+    ]
+  },
+  "f1": {
+    "client_epoch_ns": {
+      "start": 1798726610702097500,
+      "first_chunk": 1798726615585852542,
+      "visible_player_chunk": 1798726615607439959,
+      "nearby_7x7_ready": 1798726616578224417,
+      "installed_target": 1798726628990252667
+    },
+    "before": [
+      {
+        "rtt_ms": 27.971,
+        "remote_minus_local_ms": 336.063232
+      },
+      {
+        "rtt_ms": 23.341,
+        "remote_minus_local_ms": 333.892352
+      },
+      {
+        "rtt_ms": 30.126,
+        "remote_minus_local_ms": 337.05088
+      },
+      {
+        "rtt_ms": 25.967,
+        "remote_minus_local_ms": 335.123968
+      },
+      {
+        "rtt_ms": 21.769,
+        "remote_minus_local_ms": 332.985856
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 53.242,
+        "remote_minus_local_ms": 351.741952
+      },
+      {
+        "rtt_ms": 23.983,
+        "remote_minus_local_ms": 336.979456
+      },
+      {
+        "rtt_ms": 20.858,
+        "remote_minus_local_ms": 335.834368
+      },
+      {
+        "rtt_ms": 26.364,
+        "remote_minus_local_ms": 334.964992
+      },
+      {
+        "rtt_ms": 22.669,
+        "remote_minus_local_ms": 334.44608
+      }
+    ]
+  },
+  "s1": {
+    "client_epoch_ns": {
+      "start": 1798726675513683833,
+      "first_chunk": 1798726680124581750,
+      "visible_player_chunk": 1798726680137325833,
+      "nearby_7x7_ready": 1798726680917918042,
+      "installed_target": 1798726692970373375
+    },
+    "before": [
+      {
+        "rtt_ms": 33.782,
+        "remote_minus_local_ms": 338.508288
+      },
+      {
+        "rtt_ms": 40.187,
+        "remote_minus_local_ms": 344.146176
+      },
+      {
+        "rtt_ms": 26.636,
+        "remote_minus_local_ms": 335.932672
+      },
+      {
+        "rtt_ms": 27.388,
+        "remote_minus_local_ms": 336.64768
+      },
+      {
+        "rtt_ms": 21.293,
+        "remote_minus_local_ms": 336.707328
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 27.341,
+        "remote_minus_local_ms": 341.133824
+      },
+      {
+        "rtt_ms": 35.803,
+        "remote_minus_local_ms": 335.425024
+      },
+      {
+        "rtt_ms": 24.763,
+        "remote_minus_local_ms": 340.087808
+      },
+      {
+        "rtt_ms": 22.929,
+        "remote_minus_local_ms": 339.290112
+      },
+      {
+        "rtt_ms": 25.094,
+        "remote_minus_local_ms": 339.251456
+      }
+    ]
+  },
+  "l1": {
+    "client_epoch_ns": {
+      "start": 1798726731926290666,
+      "first_chunk": 1798726739440408791,
+      "visible_player_chunk": 1798726739475049666,
+      "nearby_7x7_ready": 1798726740697635166,
+      "installed_target": 1798726767380307875
+    }
+  },
+  "f2": {
+    "client_epoch_ns": {
+      "start": 1798726796210424583,
+      "first_chunk": 1798726800956120708,
+      "visible_player_chunk": 1798726800975594583,
+      "nearby_7x7_ready": 1798726801983457208,
+      "installed_target": 1798726814613789708
+    },
+    "before": [
+      {
+        "rtt_ms": 46.674,
+        "remote_minus_local_ms": 352.113152
+      },
+      {
+        "rtt_ms": 27.947,
+        "remote_minus_local_ms": 344.59648
+      },
+      {
+        "rtt_ms": 21.669,
+        "remote_minus_local_ms": 342.9568
+      },
+      {
+        "rtt_ms": 20.903,
+        "remote_minus_local_ms": 342.170368
+      },
+      {
+        "rtt_ms": 57.821,
+        "remote_minus_local_ms": 360.771072
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 30.128,
+        "remote_minus_local_ms": 341.033472
+      },
+      {
+        "rtt_ms": 26.741,
+        "remote_minus_local_ms": 346.726144
+      },
+      {
+        "rtt_ms": 24.361,
+        "remote_minus_local_ms": 345.93536
+      },
+      {
+        "rtt_ms": 21.558,
+        "remote_minus_local_ms": 344.427264
+      },
+      {
+        "rtt_ms": 29.3,
+        "remote_minus_local_ms": 345.676032
+      }
+    ]
+  },
+  "v2": {
+    "client_epoch_ns": {
+      "start": 1798726850098388042,
+      "first_chunk": 1798726856245245625,
+      "visible_player_chunk": 1798726856305233459,
+      "nearby_7x7_ready": 1798726856974796417,
+      "installed_target": 1798726872093058750
+    },
+    "before": [
+      {
+        "rtt_ms": 23.285,
+        "remote_minus_local_ms": 345.516032
+      },
+      {
+        "rtt_ms": 24.244,
+        "remote_minus_local_ms": 343.305984
+      },
+      {
+        "rtt_ms": 28.158,
+        "remote_minus_local_ms": 344.890624
+      },
+      {
+        "rtt_ms": 28.492,
+        "remote_minus_local_ms": 346.441472
+      },
+      {
+        "rtt_ms": 32.002,
+        "remote_minus_local_ms": 349.50016
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 24.674,
+        "remote_minus_local_ms": 255.123712
+      },
+      {
+        "rtt_ms": 23.416,
+        "remote_minus_local_ms": 255.40992
+      },
+      {
+        "rtt_ms": 20.628,
+        "remote_minus_local_ms": 255.833344
+      },
+      {
+        "rtt_ms": 24.0,
+        "remote_minus_local_ms": 257.2288
+      },
+      {
+        "rtt_ms": 21.468,
+        "remote_minus_local_ms": 254.9632
+      }
+    ]
+  },
+  "l2": {
+    "client_epoch_ns": {
+      "start": 1798726910022116333,
+      "first_chunk": 1798726918365865375,
+      "visible_player_chunk": 1798726918391240167,
+      "nearby_7x7_ready": 1798726920137398500,
+      "installed_target": 1798726948519353708
+    }
+  },
+  "f3": {
+    "client_epoch_ns": {
+      "start": 1798726975482437917,
+      "first_chunk": 1798726979476501542,
+      "visible_player_chunk": 1798726979503343250,
+      "nearby_7x7_ready": 1798726980323517958,
+      "installed_target": 1798726991584917000
+    },
+    "before": [
+      {
+        "rtt_ms": 29.599,
+        "remote_minus_local_ms": 258.350336
+      },
+      {
+        "rtt_ms": 29.048,
+        "remote_minus_local_ms": 261.818624
+      },
+      {
+        "rtt_ms": 25.192,
+        "remote_minus_local_ms": 256.448
+      },
+      {
+        "rtt_ms": 26.735,
+        "remote_minus_local_ms": 256.3648
+      },
+      {
+        "rtt_ms": 23.597,
+        "remote_minus_local_ms": 259.318016
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 45.541,
+        "remote_minus_local_ms": 271.412224
+      },
+      {
+        "rtt_ms": 20.774,
+        "remote_minus_local_ms": 258.97216
+      },
+      {
+        "rtt_ms": 24.384,
+        "remote_minus_local_ms": 257.096448
+      },
+      {
+        "rtt_ms": 20.928,
+        "remote_minus_local_ms": 257.896448
+      },
+      {
+        "rtt_ms": 22.118,
+        "remote_minus_local_ms": 258.548736
+      }
+    ]
+  },
+  "v3": {
+    "client_epoch_ns": {
+      "start": 1798727025944526833,
+      "first_chunk": 1798727030273252625,
+      "visible_player_chunk": 1798727030455184208,
+      "nearby_7x7_ready": 1798727031000225666,
+      "installed_target": 1798727046236708416
+    },
+    "before": [
+      {
+        "rtt_ms": 25.6,
+        "remote_minus_local_ms": 261.334016
+      },
+      {
+        "rtt_ms": 24.116,
+        "remote_minus_local_ms": 259.49952
+      },
+      {
+        "rtt_ms": 28.284,
+        "remote_minus_local_ms": 262.579456
+      },
+      {
+        "rtt_ms": 24.949,
+        "remote_minus_local_ms": 260.117248
+      },
+      {
+        "rtt_ms": 21.413,
+        "remote_minus_local_ms": 258.209024
+      }
+    ],
+    "after": [
+      {
+        "rtt_ms": 53.302,
+        "remote_minus_local_ms": 275.724032
+      },
+      {
+        "rtt_ms": 22.051,
+        "remote_minus_local_ms": 260.772352
+      },
+      {
+        "rtt_ms": 25.565,
+        "remote_minus_local_ms": 260.769024
+      },
+      {
+        "rtt_ms": 27.232,
+        "remote_minus_local_ms": 255.497216
+      },
+      {
+        "rtt_ms": 21.074,
+        "remote_minus_local_ms": 259.989248
+      }
+    ]
+  },
+  "l3": {
+    "client_epoch_ns": {
+      "start": 1798727082630587125,
+      "first_chunk": 1798727089982419000,
+      "visible_player_chunk": 1798727090011231334,
+      "nearby_7x7_ready": 1798727091408658417,
+      "installed_target": 1798727116423945959
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # 1,024 个新区块的分机对照 · Benchmark notes
 
-[首页](../README.md) · [逐轮数据](x64-arm64/trials.csv) · [计时事件](x64-arm64/metrics.json) · [快照配对摘要](x64-arm64/audit/equality.tsv)
+[首页](../README.md) · [复核脚本与现场复测方法](REPRODUCE.md) · [逐轮数据](x64-arm64/trials.csv) · [计时事件](x64-arm64/metrics.json) · [快照配对摘要](x64-arm64/audit/equality.tsv)
 
 2026-12-31 · ABTO 0.1.60-dev · Minecraft Java 26.2 · Forge 65.1.3
 
@@ -36,7 +36,7 @@
 
 ## 一致性与复核
 
-独立审计在生成与授权两个时点各核对 1,024 对快照。每个阶段检查 100,663,296 个方块状态和 1,572,864 个生物群系采样。两端逐字节一致，另有 1,024 个原生包通过字段检查。
+独立审计在同一场次对同一批 1,024 个不同区块各核对两次，合计 2,048 对快照。初始生成与应用权威变更后各有 1,024 对，均逐字节相等。此结果只描述该样本，不能保证其他区块、种子或时刻完全一致。每个阶段检查 100,663,296 个方块状态和 1,572,864 个生物群系采样。另有 1,024 个原生包通过字段检查。
 
 与早先全 ARM 的独立场次对比，1,024 个初始区块全部一致。世界模拟开始后，两次开服的授权快照有 139 个区块不同。18,947 处方块状态差异中，18,590 处只涉及树叶距离。各场次模拟进度没有对齐。[跨场次记录](x64-arm64/audit/arm-compare.json) 与[同场两端记录](x64-arm64/audit/independent-fields.json) 分开保留。
 
@@ -46,6 +46,6 @@
 
 The nine timed trials cover three new worlds each for vanilla singleplayer, vanilla multiplayer and ABTO V5. The client used an Apple M4 on battery and the dedicated server used an i5-14600KF running Debian. Both multiplayer groups used SSH forwarding. Seed 0, distance 22, simulation distance 5, target 32×32 centered on chunk (65536, 65536). V5 decoration differs from vanilla. Times end when all target chunks are installed.
 
-Bidirectional game payload fell from 6,404,390 to 2,027,497 bytes including login traffic and excluding SSH and network headers. Server CPU time fell 19.87% while client CPU time rose to 3.88× the vanilla multiplayer figure. The single six-worker trial and snapshot audit are excluded from the medians. A separate audit matched all 2,048 same-session snapshot pairs. Across independent runs, all initial chunks matched, while 139 chunks differed after simulation progressed.
+Bidirectional game payload fell from 6,404,390 to 2,027,497 bytes including login traffic and excluding SSH and network headers. Server CPU time fell 19.87% while client CPU time rose to 3.88× the vanilla multiplayer figure. The single six-worker trial and snapshot audit are excluded from the medians. A separate audit matched all 2,048 same-session snapshot pairs from 1,024 distinct coordinates checked twice. Results are limited to this sample. Across independent runs, all initial chunks matched, while 139 chunks differed after simulation progressed.
 
 Run `python3 benchmarks/verify.py` from the repository root to verify recorded results. This check reads the published measurements and hashes. It does not launch Minecraft or reproduce the live test.

@@ -3,9 +3,9 @@ loaderVersion="[65,66)"
 license="LicenseRef-ABTO-MITNC-1.0-NonCommercial"
 [[mods]]
 modId="abto"
-version="0.1.60-dev"
-displayName="ABTO server (development)"
-description='''Authenticated vanilla-compatible chunk synchronization; no custom chunk cache. Development build.'''
+version="0.1.0-beta"
+displayName="ABTO Server (Beta)"
+description='''Generate chunks on both ends and synchronize server-verified changes.'''
 [[dependencies.abto]]
 modId="forge"
 mandatory=true
