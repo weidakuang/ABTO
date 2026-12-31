@@ -6,7 +6,23 @@
 
 **[0.1.0 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.0-beta)** · Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 14 · Required on both sides
 
-## How much data does it take to load 1,024 chunks?
+## How ABTO builds on C2ME
+
+ABTO adapts parts of the scheduler and world generation optimizations from [RelativityMC’s C2ME](https://github.com/RelativityMC/C2ME-fabric/tree/276cf8d17fb7801023c23ee0cecdab29fce2877e) for Forge. These include chunk priorities, noise sampling, density function compilation and surface rules. ABTO adds two-sided generation, difference transfer and server authorization. [Attribution and licenses](THIRD_PARTY.md)
+
+### Compared with the official C2ME server mod
+
+Each row reports medians over three fresh worlds with 1,024 target chunks on a single Apple M4. Changes are relative to the default [C2ME Fabric 0.4.2-alpha.0.79+26.2](https://modrinth.com/mod/c2me-fabric/version/AwlLBKzp) server.
+
+| Build | Total traffic | Server CPU time | Client CPU time | First chunk | All installed |
+|---|---:|---:|---:|---:|---:|
+| C2ME default | 6.89 MB | 123.85 s | 37.68 s | 5.66 s | 28.31 s |
+| Protocol 14 · 0.1.0 beta implementation | 2.10 MB (−69.46%) | 113.90 s (−8.03%) | 127.08 s (3.37×) | 8.75 s | 36.21 s |
+| Protocol 15 · 0.1.1-dev, unreleased | 1.71 MB (−75.19%) | 111.04 s (−10.34%) | 122.06 s (3.24×) | 8.66 s | 34.55 s |
+
+ABTO reduced downloads and server CPU time. Protocol 15 increased upload from 4,295 to 285,331 bytes and took 22.07% longer to install all target chunks. C2ME used six global workers and ABTO capped server generation at four. With C2ME configured for four workers, total install time differed by only 0.27%. C2ME’s native math library was unavailable on this Mac. V5 uses different decoration rules. These single-machine diagnostic runs do not establish x64 results. [Conditions, four-worker runs and verification](benchmarks/c2me/README.md)
+
+## Forge baseline on a dedicated x64 server and an M4 client
 
 This beta uses the V5 generation and synchronization code from `0.1.60-dev`. The measurements below are from that diagnostic build. The packaged beta has not been benchmarked separately.
 

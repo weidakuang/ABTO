@@ -1,6 +1,6 @@
 # 1,024 个新区块的分机对照 · Benchmark notes
 
-[首页](../README.md) · [复核脚本与现场复测方法](REPRODUCE.md) · [逐轮数据](x64-arm64/trials.csv) · [计时事件](x64-arm64/metrics.json) · [快照配对摘要](x64-arm64/audit/equality.tsv)
+[首页](../README.md) · [对比上游 C2ME 默认及 4 线程](c2me/README.md) · [复核脚本与现场复测方法](REPRODUCE.md) · [逐轮数据](x64-arm64/trials.csv) · [计时事件](x64-arm64/metrics.json) · [快照配对摘要](x64-arm64/audit/equality.tsv)
 
 2026-12-31 · ABTO 0.1.60-dev · Minecraft Java 26.2 · Forge 65.1.3
 
