@@ -2,11 +2,86 @@
 
 **Release on hold.** This private branch contains benchmark data and verification scripts. The main branch and the 0.1.2 Beta release are unchanged. Two different development protocols appear below. P18 is the current experiment. P17 is the earlier cache and installation build.
 
-## Optional tuning on the two machines
+## Confirmation with three new rotations
+
+**F still takes longer to load the full view than C2ME.** Profile F uses six generation workers per endpoint and asynchronous client snapshot encoding. F and both controls each ran once in every new block. We selected F using the earlier trials below, then measured it again without changing the settings. Each setup ran first, second and third once. This table uses those nine new trials only. The times measure chunk installation from connection. They exclude the wait for the final rendered frame.
+
+| Median per fresh world | 0.1.2 | P18 profile F | C2ME | F vs 0.1.2 | F vs C2ME |
+|---|---:|---:|---:|---:|---:|
+| Both directions, B | 1,506,986 | 1,423,514 | 6,723,803 | -5.54% | -78.83% |
+| Download, B | 1,306,811 | 1,301,265 | 6,722,607 | -0.42% | -80.64% |
+| Upload, B | 201,584 | 121,460 | 1,196 | -39.75% | +10055.52% |
+| Through first chunk, B | 81,555 | 85,023 | 78,822 | +4.25% | +7.87% |
+| After first chunk, B | 1,425,431 | 1,339,455 | 6,644,952 | -6.03% | -79.84% |
+| First install, s | 3.558 | 3.599 | 3.753 | +1.17% | -4.09% |
+| Nearby 7×7, s | 4.407 | 4.453 | 3.885 | +1.05% | +14.64% |
+| All 1,024, s | 12.450 | 10.497 | 8.058 | -15.69% | +30.27% |
+| Server process CPU, s | 62.693 | 55.895 | 67.612 | -10.84% | -17.33% |
+| Client process CPU, s | 57.885 | 57.205 | 13.759 | -1.17% | +315.76% |
+| Combined CPU, s | 119.847 | 113.100 | 81.371 | -5.63% | +38.99% |
+| Frame time p95, ms | 17.19 | 19.14 | 19.71 | +11.37% | -2.88% |
+| Longest sampled frame, ms | 26.02 | 30.87 | 29.90 | +18.66% | +3.24% |
+
+Compared with 0.1.2, median CPU time fell by **10.84%** on the server, **1.17%** on the client and **5.63%** overall. F beat 0.1.2 on all six cost measurements in **2 of 3** matched blocks. Client CPU rose in the first block. The small median reduction is uncertain. Server and client CPU utilization and the CPU time reported by both generation thread groups increased, even as total process CPU seconds fell.
+
+F installed the first chunk earlier than C2ME in all three blocks. The median lead was 154 ms. The earlier profile selection found a first-chunk delay of 132 ms instead. The new result does not establish a consistent first-chunk advantage. F trailed C2ME in every block at both the nearby 7×7 and the full square. **No block passed every requirement.**
+
+Total game payload fell by **5.54%** against 0.1.2 and **78.83%** against C2ME. The upload was 101.6× the C2ME upload. The client consumed 4.16× the C2ME client CPU. Dividing the median game payload by the target count gives 1.36 KiB per target, including traffic for login and extra columns. Each metric uses an independent median. The two direction medians may come from different trials.
+
+### Where does the wait occur?
+
+| Setup | First install to full, s | 7×7 to full, s | Targets per second | Server CPU utilization | Client CPU utilization |
+|---|---:|---:|---:|---:|---:|
+| 0.1.2 | 8.906 | 8.209 | 82.25 | 24.19% | 46.87% |
+| F | 6.869 | 6.044 | 97.55 | 26.53% | 55.00% |
+| C2ME | 4.306 | 4.144 | 127.07 | 42.59% | 16.85% |
+
+Durations above are differences within each trial, followed by a median. Throughput is 1,024 divided by total elapsed seconds, including the first wait. To match the median C2ME time, F would have to cut its full load time by 23.2% at this workload. CPU utilization is the share of the logical processor capacity used during the test. It can rise when a run gets shorter even as CPU seconds fall.
+
+| ABTO setup | Server generation, CPU s | Server codec, CPU s | Client generation, CPU s | Client candidate, CPU s | Client codec, CPU s |
+|---|---:|---:|---:|---:|---:|
+| 0.1.2 | 15.906 | 2.427 | 18.214 | 1.865 | 0.835 |
+| F | 18.963 | 1.739 | 21.671 | 3.009 | 0.996 |
+
+These named worker groups capture only part of process time. They exclude other threads such as the game loop, compilation and garbage collection. C2ME uses different thread groups. Their CPU figures are unavailable in this breakdown.
+
+### Did the result hold in each block?
+
+| Metric | Reference | Block 1 | Block 2 | Block 3 | Lower in |
+|---|---|---:|---:|---:|---:|
+| Server process CPU, s | 0.1.2 | -10.38% | -12.41% | -7.73% | 3/3 |
+| Client process CPU, s | 0.1.2 | +3.68% | -4.21% | -1.18% | 2/3 |
+| Combined CPU, s | 0.1.2 | -3.68% | -8.44% | -4.51% | 3/3 |
+| Download, B | 0.1.2 | -0.36% | -0.96% | -0.91% | 3/3 |
+| Upload, B | 0.1.2 | -39.32% | -39.25% | -40.15% | 3/3 |
+| Both directions, B | 0.1.2 | -5.54% | -6.08% | -6.18% | 3/3 |
+| First install, s | C2ME | -0.20% | -4.57% | -4.09% | 3/3 |
+| Nearby 7×7, s | C2ME | +18.30% | +17.45% | +12.10% | 0/3 |
+| All 1,024, s | C2ME | +36.05% | +29.04% | +29.10% | 0/3 |
+
+Each percentage in this table compares F with the named reference in the same block. A negative number is favorable. Percentages in the preceding table compare medians over three trials. These summaries need not agree.
+
+| Block | Setup | Extra | First, s | 7×7, s | Full, s | Server CPU, s | Client CPU, s | Both ways, B |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.1.2 | 66 | 3.720 | 5.272 | 13.987 | 62.693 | 57.154 | 1,506,986 |
+| 1 | F | 49 | 3.580 | 4.453 | 10.497 | 56.184 | 59.255 | 1,423,514 |
+| 1 | C2ME | 32 | 3.587 | 3.764 | 7.716 | 65.703 | 14.244 | 6,688,010 |
+| 2 | C2ME | 44 | 3.846 | 4.023 | 8.167 | 67.612 | 13.759 | 6,754,340 |
+| 2 | 0.1.2 | 66 | 3.544 | 4.241 | 12.450 | 63.812 | 59.718 | 1,516,751 |
+| 2 | F | 50 | 3.670 | 4.725 | 10.539 | 55.895 | 57.205 | 1,424,478 |
+| 3 | F | 48 | 3.599 | 4.355 | 10.403 | 55.136 | 57.201 | 1,407,856 |
+| 3 | C2ME | 32 | 3.753 | 3.885 | 8.058 | 68.772 | 13.552 | 6,723,803 |
+| 3 | 0.1.2 | 63 | 3.558 | 4.407 | 12.355 | 59.757 | 57.885 | 1,500,633 |
+
+All runs used the same Core i5-14600KF dedicated server and Apple M4 client. AC power was recorded at both ends of 9 of 9 trials. The ABTO runs used Forge 65.1.3 and V5 terrain. The [C2ME](https://github.com/RelativityMC/C2ME-fabric) control used Fabric, its default server configuration and standard terrain. F used the six-worker and JVM settings documented below. 0.1.2 and C2ME used the original JVM settings. This comparison covers complete configurations. Terrain, loader, JVM and threading differences preclude attributing the changes to a single optimization.
+
+[Confirmation trials](rotation.csv) · [Process and worker samples](rotation-cpu.csv) · [Recompute each block](rotation.py)
+
+## Earlier profile selection on the two machines
 
 The speed target covers the first chunk, the nearest 7×7 and the full 1,024-chunk square. The cost target requires lower server, client and combined CPU seconds plus lower download, upload and total bytes than 0.1.2. We also require at least 60% less total game payload than C2ME. No profile passed all of these checks.
 
-The table uses fresh-world medians. The controls come from the earlier stock-JVM blocks 1, 4 and 5 with AC power recorded at both ends. We kept all runs for each preset. Tuning followed the rotations, so these are exploratory comparisons. Replaying the controls between tuned runs is necessary before making a release claim.
+The table uses fresh-world medians. The controls come from the earlier stock-JVM blocks 1, 4 and 5 with AC power recorded at both ends. We kept all runs for each preset. Tuning followed the rotations, so these are exploratory comparisons. The confirmation above reran F and both controls in three fresh blocks.
 
 | Median | 0.1.2 | E · 6 trials | F · 3 trials | K · 3 trials | C2ME |
 |---|---:|---:|---:|---:|---:|
@@ -212,6 +287,7 @@ The [exploratory runs](exploratory.csv) were used to select changes. P18-A reduc
 ## Check the tables with Python 3.10 or newer
 
 ```sh
+python3 -B benchmarks/v17/rotation.py
 python3 -B benchmarks/v17/tuning.py
 python3 -B benchmarks/v17/native.py
 python3 -B benchmarks/v17/readiness.py
@@ -219,4 +295,4 @@ python3 -B benchmarks/v17/compare.py
 python3 -B benchmarks/v17/verify.py
 ```
 
-Pass `--require-improvement` to `native.py` or `readiness.py` to flag any tracked median that fails to improve. With this option, `tuning.py` returns status 1 if no single profile meets the specified cost, timing and payload checks across both control selections. A clean numerical check would still require review of variation, correctness, stability and compatibility before release.
+Pass `--require-improvement` to `native.py` or `readiness.py` to flag any tracked median that fails to improve. With this option, `tuning.py` returns status 1 if no single profile meets the specified cost, timing and payload checks across both control selections. The same option on `rotation.py` requires the new medians and all three matched blocks to pass, including the traffic floor and AC endpoint checks. A clean numerical check would still require review of variation, correctness, stability and compatibility before release.
