@@ -1,0 +1,24 @@
+Linux x86_64
+Architecture:                            x86_64
+CPU(s):                                  20
+Model name:                              Intel(R) Core(TM) i5-14600KF
+Thread(s) per core:                      2
+Core(s) per socket:                      14
+    java.runtime.version = 25.0.5.1+2-LTS
+    java.version = 25.0.5.1
+    os.arch = amd64
+    os.name = Linux
+      int ActiveProcessorCount                     = -1                                        {product} {default}
+     intx MaxVectorSize                            = 32                                     {C2 product} {default}
+      int UseAVX                                   = 2                                    {ARCH product} {default}
+     bool UseCompactObjectHeaders                  = false                          {product lp64_product} {default}
+     bool UseFMA                                   = true                                      {product} {default}
+      int UseSSE                                   = 4                                    {ARCH product} {default}
+     bool UseSuperWord                             = true                                   {C2 product} {default}
+ABTO_RESIDENCY_BOOKKEEPING_COST roots=1024 rebuild_cpu_ns=21808850 incremental_cpu_ns=71769 rebuild_bytes=50995944 incremental_bytes=393936 excludes_native_ticks=true samples=9
+main amd64 java=25.0.5.1+2-LTS passed=96 failed=0 skipped=0
+ABTO_RESIDENCY_BOOKKEEPING_COST roots=1024 rebuild_cpu_ns=22779614 incremental_cpu_ns=66683 rebuild_bytes=50995944 incremental_bytes=393968 excludes_native_ticks=true samples=9
+obf amd64 java=25.0.5.1+2-LTS passed=96 failed=0 skipped=0
+ABTO_VERIFIED server
+ABTO_VERIFIED client
+arch=amd64 java=25.0.5.1+2-LTS snapshots=2048 sections=49152 bytes_equal=true digest=9e62ebd26c6c691ae54e63a950a8e54a98cfb73c7b23f85ad215820859b1fd38

@@ -1,0 +1,17 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'com.guardsquare:proguard-gradle:7.8.2' }
+}
+plugins { id 'base' }
+ext.abtoProguardTaskClass = Class.forName('proguard.gradle.ProGuardTask',true,buildscript.classLoader)
+allprojects {
+    group = 'com.abto'
+    version = '0.1.60-dev'
+}
+tasks.register('verify') { dependsOn ':core:test', ':server:build', ':client:build' }
+tasks.register('dist', Copy) {
+    dependsOn ':server:jar', ':client:jar'
+    from(project(':server').layout.buildDirectory.dir('libs')) { include '*.jar' }
+    from(project(':client').layout.buildDirectory.dir('libs')) { include '*.jar' }
+    into layout.buildDirectory.dir('dist')
+}

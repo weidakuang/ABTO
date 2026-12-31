@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.abto.server.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BaselineAttachmentMixin",
+    "BaselinePromotionMixin",
+    "PlayerChunkSenderMixin",
+    "ChunkTrackingMixin",
+    "TicketAccess",
+    "ChunkChangesMixin",
+    "ChunkMutationMixin",
+    "BlockEntityChangesMixin",
+    "InitialUpdatesMixin",
+    "InitialPacketGateMixin",
+    "PrewarmPlayerDataMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

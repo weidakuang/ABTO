@@ -1,0 +1,12 @@
+plugins { id 'java-library' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+repositories { mavenCentral() }
+dependencies { testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'; testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }
+test { useJUnitPlatform() }
+tasks.register('testObfuscated', Test) {
+    dependsOn 'testClasses', ':server:obfuscate'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.output + configurations.testRuntimeClasspath + files(project(':server').layout.buildDirectory.file("obfuscated/ABTO-server-${project(':server').version}.jar"))
+    useJUnitPlatform()
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

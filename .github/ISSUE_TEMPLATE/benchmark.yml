@@ -1,0 +1,36 @@
+name: 性能实测 / Benchmark
+description: 分享硬件、加载时间、流量和一致性检查结果 / Share a controlled comparison
+title: "[Benchmark] "
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: ABTO / Minecraft / Forge / Java
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 服务端、客户端与网络 / Hosts and network
+      description: 列出两端系统、CPU、线程和网络条件，请勿填写地址或账号。
+    validations:
+      required: true
+  - type: textarea
+    id: workload
+    attributes:
+      label: 测试场景 / Workload
+      description: 新世界或改建区、视距、模拟距离、玩家数、目标区块数。只使用公开测试种子。
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: 逐轮结果 / Results per run
+      description: 首块、全部安装、双向流量、CPU 时间和对照组。注明单位和统计范围。
+    validations:
+      required: true
+  - type: textarea
+    id: failures
+    attributes:
+      label: 区块差异、断线或其他异常 / Mismatches and failures
+      description: 提供脱敏后的错误信息即可，切勿提交密钥、存档或原始日志。

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+benchmarks/x64-arm64/** -text
+benchmarks/x64-arm64/trials.csv whitespace=cr-at-eol

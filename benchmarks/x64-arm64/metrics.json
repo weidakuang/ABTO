@@ -1,0 +1,1248 @@
+[
+  {
+    "name": "a1",
+    "mode": "abto",
+    "trial": "20261231-231359-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": true,
+    "first_s": 4.901749958,
+    "near_s": 6.041081208,
+    "all_s": 21.890594832999998,
+    "chunks_per_s": 46.778080166936505,
+    "extra": 48,
+    "net_full": 0,
+    "no_early_void": true,
+    "rx": 1555362,
+    "tx": 477021,
+    "clock_offset_ms": 323.54560000000004,
+    "clock_samples": [
+      {
+        "rtt_ms": 21.518,
+        "remote_minus_local_ms": 321.948416
+      },
+      {
+        "rtt_ms": 26.229,
+        "remote_minus_local_ms": 325.142784
+      }
+    ],
+    "total": 2032383,
+    "bytes_per_received": 1895.8796641791046,
+    "mismatch": 0,
+    "acks_in_jfr_window": 1072,
+    "offer_p95_ms": 898.824,
+    "client": {
+      "visible": 10,
+      "workers": 5,
+      "cpu_s": 111.76948439008657,
+      "cpu_pct": 51.06536257850324,
+      "gen_s": 27.809505973029815,
+      "gen_pct": 12.70563708324466,
+      "codec_s": 9.329288,
+      "candidate_s": 2.979187351738987,
+      "cpu_ms_per_chunk": 104.2625787220957,
+      "peak_gen_cores": 2.5017687315685704,
+      "peak_window_s": 1.002660625,
+      "max_sample_gap_ms": 266
+    },
+    "server": {
+      "visible": 20,
+      "workers": 4,
+      "cpu_s": 73.66139920366489,
+      "cpu_pct": 16.827249758292027,
+      "gen_s": 16.912995975,
+      "gen_pct": 3.8636139213895504,
+      "codec_s": 7.4378683320459515,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 68.71399179446351,
+      "peak_gen_cores": 2.3092033514688146,
+      "peak_window_s": 1.227197455,
+      "max_sample_gap_ms": 265.0
+    },
+    "server_behind_warn": 0,
+    "trace": {
+      "client": {
+        "start_ms": 1798726475331,
+        "end_ms": 1798726497219,
+        "ABTO-worldgen-0": 338,
+        "ABTO-worldgen-1": 374,
+        "ABTO-worldgen-2": 369,
+        "ABTO-worldgen-3": 341,
+        "ABTO-worldgen-4": 314,
+        "aquifer": 188,
+        "columns": 520,
+        "decoration": 681,
+        "features": 1470,
+        "noise": 1744,
+        "ore": 249,
+        "samples": 1736
+      },
+      "server": {
+        "start_ms": 1798726475655,
+        "end_ms": 1798726497542,
+        "ABTO-worldgen-0": 387,
+        "ABTO-worldgen-1": 400,
+        "ABTO-worldgen-2": 382,
+        "ABTO-worldgen-3": 387,
+        "aquifer": 202,
+        "columns": 472,
+        "decoration": 573,
+        "features": 1852,
+        "noise": 2112,
+        "ore": 190,
+        "samples": 1556,
+        "strict_match": 1072,
+        "offer_p95": 898.823523
+      }
+    },
+    "visible_s": 4.922542667,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 4901.749958,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 86643,
+        "tcp_payload_sent_bytes": 4374,
+        "network_full": 0
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4922.542667,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 89782,
+        "tcp_payload_sent_bytes": 5332,
+        "network_full": 0
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 6041.081208,
+        "installed": 52,
+        "installed_including_outside_square": 52,
+        "tcp_payload_received_bytes": 213022,
+        "tcp_payload_sent_bytes": 27441,
+        "network_full": 0
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 21890.594833,
+        "installed": 1024,
+        "installed_including_outside_square": 1072,
+        "tcp_payload_received_bytes": 1555362,
+        "tcp_payload_sent_bytes": 477021,
+        "network_full": 0
+      }
+    ],
+    "config": {
+      "column_order": true,
+      "server_generation_ceiling_override": 4,
+      "incremental_residency": true,
+      "client_sha256": "9254b68ef4ad0c3fbf2eeb2d488dcd7d3ce4d943bc0d3345b1ae6461dae48a14",
+      "server_sha256": "83d6660750eca381d5f7b7bbb275fece1add0388828a5e71c82c52198a284e26"
+    },
+    "packet_fields": 1024,
+    "independent_fields": {
+      "pristine": {
+        "compared": 1024,
+        "block_states_compared": 100663296,
+        "biomes_compared": 1572864,
+        "different": [],
+        "server_snapshot_missing": [],
+        "excluded_outside_target": 52
+      },
+      "authority": {
+        "compared": 1024,
+        "block_states_compared": 100663296,
+        "biomes_compared": 1572864,
+        "different": [],
+        "server_snapshot_missing": [],
+        "excluded_outside_target": 49
+      }
+    }
+  },
+  {
+    "name": "v1",
+    "mode": "vanilla",
+    "trial": "20261231-231510-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 7.532752667,
+    "near_s": 8.151011375,
+    "all_s": 22.953618792,
+    "chunks_per_s": 44.611701940301174,
+    "extra": 56,
+    "net_full": 1080,
+    "no_early_void": true,
+    "rx": 6398951,
+    "tx": 3073,
+    "clock_offset_ms": 330.415744,
+    "clock_samples": [
+      {
+        "rtt_ms": 23.785,
+        "remote_minus_local_ms": 328.684288
+      },
+      {
+        "rtt_ms": 21.622,
+        "remote_minus_local_ms": 332.1472
+      }
+    ],
+    "total": 6402024,
+    "bytes_per_received": 5927.8,
+    "client": {
+      "visible": 10,
+      "workers": 0,
+      "cpu_s": 24.689617375156693,
+      "cpu_pct": 10.758070849782671,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 22.86075682884879,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.253487625,
+      "max_sample_gap_ms": 266
+    },
+    "server": {
+      "visible": 20,
+      "workers": 0,
+      "cpu_s": 81.47888070990115,
+      "cpu_pct": 17.75150173692281,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 75.44340806472329,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.232155664,
+      "max_sample_gap_ms": 253.0
+    },
+    "server_behind_warn": 0,
+    "visible_s": 7.676576167,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 7532.752667,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 200308,
+        "tcp_payload_sent_bytes": 835,
+        "network_full": 19
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 7676.576167,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 242282,
+        "tcp_payload_sent_bytes": 897,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 8151.011375,
+        "installed": 49,
+        "installed_including_outside_square": 49,
+        "tcp_payload_received_bytes": 411048,
+        "tcp_payload_sent_bytes": 960,
+        "network_full": 49
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 22953.618792,
+        "installed": 1024,
+        "installed_including_outside_square": 1080,
+        "tcp_payload_received_bytes": 6398951,
+        "tcp_payload_sent_bytes": 3073,
+        "network_full": 1080
+      }
+    ]
+  },
+  {
+    "name": "f1",
+    "mode": "abto",
+    "trial": "20261231-231616-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 4.885605083000001,
+    "near_s": 5.878103250000001,
+    "all_s": 18.290710458000003,
+    "chunks_per_s": 55.98470340183655,
+    "extra": 52,
+    "net_full": 0,
+    "no_early_void": true,
+    "rx": 1565070,
+    "tx": 466407,
+    "clock_offset_ms": 334.410112,
+    "clock_samples": [
+      {
+        "rtt_ms": 21.769,
+        "remote_minus_local_ms": 332.985856
+      },
+      {
+        "rtt_ms": 20.858,
+        "remote_minus_local_ms": 335.834368
+      }
+    ],
+    "total": 2031477,
+    "bytes_per_received": 1887.9897769516729,
+    "mismatch": 0,
+    "acks_in_jfr_window": 1076,
+    "offer_p95_ms": 796.451,
+    "client": {
+      "visible": 10,
+      "workers": 5,
+      "cpu_s": 95.71700935310778,
+      "cpu_pct": 52.33825347596466,
+      "gen_s": 28.64834196455973,
+      "gen_pct": 15.664971080279155,
+      "codec_s": 1.369689,
+      "candidate_s": 3.1680343529320223,
+      "cpu_ms_per_chunk": 88.95632839508158,
+      "peak_gen_cores": 2.6990985995006516,
+      "peak_window_s": 1.00080375,
+      "max_sample_gap_ms": 261
+    },
+    "server": {
+      "visible": 20,
+      "workers": 4,
+      "cpu_s": 67.65945697567328,
+      "cpu_pct": 18.498163665849727,
+      "gen_s": 15.885095293,
+      "gen_pct": 4.343001048370579,
+      "codec_s": 2.9629707645608088,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 62.88053622274469,
+      "peak_gen_cores": 2.025687518930488,
+      "peak_window_s": 1.227084721,
+      "max_sample_gap_ms": 253.0
+    },
+    "server_behind_warn": 0,
+    "trace": {
+      "client": {
+        "start_ms": 1798726610702,
+        "end_ms": 1798726628990,
+        "ABTO-worldgen-0": 371,
+        "ABTO-worldgen-1": 367,
+        "ABTO-worldgen-2": 368,
+        "ABTO-worldgen-3": 335,
+        "ABTO-worldgen-4": 329,
+        "aquifer": 191,
+        "columns": 503,
+        "decoration": 690,
+        "features": 1485,
+        "noise": 1755,
+        "ore": 233,
+        "samples": 1770
+      },
+      "server": {
+        "start_ms": 1798726611036,
+        "end_ms": 1798726629324,
+        "ABTO-worldgen-0": 374,
+        "ABTO-worldgen-1": 364,
+        "ABTO-worldgen-2": 381,
+        "ABTO-worldgen-3": 369,
+        "aquifer": 160,
+        "columns": 449,
+        "decoration": 560,
+        "features": 1852,
+        "noise": 2112,
+        "ore": 207,
+        "samples": 1488,
+        "strict_match": 1076,
+        "offer_p95": 796.451144
+      }
+    },
+    "visible_s": 4.907181125,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 4885.605083,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 82339,
+        "tcp_payload_sent_bytes": 3837,
+        "network_full": 0
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4907.181125,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 86427,
+        "tcp_payload_sent_bytes": 4528,
+        "network_full": 0
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 5878.10325,
+        "installed": 55,
+        "installed_including_outside_square": 55,
+        "tcp_payload_received_bytes": 223000,
+        "tcp_payload_sent_bytes": 29388,
+        "network_full": 0
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 18290.710458,
+        "installed": 1024,
+        "installed_including_outside_square": 1076,
+        "tcp_payload_received_bytes": 1565070,
+        "tcp_payload_sent_bytes": 466407,
+        "network_full": 0
+      }
+    ],
+    "config": {
+      "column_order": true,
+      "server_generation_ceiling_override": 4,
+      "incremental_residency": true,
+      "client_sha256": "9254b68ef4ad0c3fbf2eeb2d488dcd7d3ce4d943bc0d3345b1ae6461dae48a14",
+      "server_sha256": "83d6660750eca381d5f7b7bbb275fece1add0388828a5e71c82c52198a284e26"
+    }
+  },
+  {
+    "name": "s1",
+    "mode": "abto",
+    "trial": "20261231-231718-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 4.612851,
+    "near_s": 5.406323541,
+    "all_s": 17.459246708,
+    "chunks_per_s": 58.6508694862988,
+    "extra": 57,
+    "net_full": 0,
+    "no_early_void": true,
+    "rx": 1569646,
+    "tx": 468373,
+    "clock_offset_ms": 337.99872000000005,
+    "clock_samples": [
+      {
+        "rtt_ms": 21.293,
+        "remote_minus_local_ms": 336.707328
+      },
+      {
+        "rtt_ms": 22.929,
+        "remote_minus_local_ms": 339.290112
+      }
+    ],
+    "total": 2038019,
+    "bytes_per_received": 1885.3089731729879,
+    "mismatch": 0,
+    "acks_in_jfr_window": 1081,
+    "offer_p95_ms": 746.596,
+    "client": {
+      "visible": 10,
+      "workers": 5,
+      "cpu_s": 92.1325832320038,
+      "cpu_pct": 52.77780886855955,
+      "gen_s": 26.839904457725737,
+      "gen_pct": 15.375139802095399,
+      "codec_s": 1.286914,
+      "candidate_s": 3.114549230136096,
+      "cpu_ms_per_chunk": 85.22903166697854,
+      "peak_gen_cores": 2.788961703576432,
+      "peak_window_s": 1.000847375,
+      "max_sample_gap_ms": 289
+    },
+    "server": {
+      "visible": 20,
+      "workers": 6,
+      "cpu_s": 70.82024511321772,
+      "cpu_pct": 20.28455747950622,
+      "gen_s": 18.73838979,
+      "gen_pct": 5.36710857412306,
+      "codec_s": 3.106908213586882,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 65.51364025274535,
+      "peak_gen_cores": 2.5352388845290617,
+      "peak_window_s": 1.237991159,
+      "max_sample_gap_ms": 256.0
+    },
+    "server_behind_warn": 0,
+    "trace": {
+      "client": {
+        "start_ms": 1798726675513,
+        "end_ms": 1798726692970,
+        "ABTO-worldgen-0": 334,
+        "ABTO-worldgen-1": 336,
+        "ABTO-worldgen-2": 337,
+        "ABTO-worldgen-3": 349,
+        "ABTO-worldgen-4": 303,
+        "aquifer": 153,
+        "columns": 429,
+        "decoration": 675,
+        "features": 1491,
+        "noise": 1788,
+        "ore": 243,
+        "samples": 1659
+      },
+      "server": {
+        "start_ms": 1798726675851,
+        "end_ms": 1798726693308,
+        "ABTO-worldgen-0": 262,
+        "ABTO-worldgen-1": 263,
+        "ABTO-worldgen-2": 254,
+        "ABTO-worldgen-3": 259,
+        "ABTO-worldgen-4": 235,
+        "ABTO-worldgen-5": 214,
+        "aquifer": 175,
+        "columns": 495,
+        "decoration": 531,
+        "features": 1852,
+        "noise": 2112,
+        "ore": 192,
+        "samples": 1487,
+        "strict_match": 1081,
+        "offer_p95": 746.59571
+      }
+    },
+    "visible_s": 4.6255996249999995,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 4612.851,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 88949,
+        "tcp_payload_sent_bytes": 4699,
+        "network_full": 0
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4625.599625,
+        "installed": 3,
+        "installed_including_outside_square": 3,
+        "tcp_payload_received_bytes": 90150,
+        "tcp_payload_sent_bytes": 4928,
+        "network_full": 0
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 5406.323541,
+        "installed": 54,
+        "installed_including_outside_square": 54,
+        "tcp_payload_received_bytes": 215011,
+        "tcp_payload_sent_bytes": 27394,
+        "network_full": 0
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 17459.246708,
+        "installed": 1024,
+        "installed_including_outside_square": 1081,
+        "tcp_payload_received_bytes": 1569646,
+        "tcp_payload_sent_bytes": 468373,
+        "network_full": 0
+      }
+    ],
+    "config": {
+      "column_order": true,
+      "server_generation_ceiling_override": 6,
+      "incremental_residency": true,
+      "client_sha256": "9254b68ef4ad0c3fbf2eeb2d488dcd7d3ce4d943bc0d3345b1ae6461dae48a14",
+      "server_sha256": "83d6660750eca381d5f7b7bbb275fece1add0388828a5e71c82c52198a284e26"
+    }
+  },
+  {
+    "name": "l1",
+    "mode": "local",
+    "trial": "20261231-231822-controlled-chunks",
+    "transport": "integrated-memory-connection",
+    "first_s": 7.51731075,
+    "near_s": 8.774567708000001,
+    "all_s": 35.457991083,
+    "chunks_per_s": 28.8792446702077,
+    "extra": 56,
+    "fresh": {
+      "region_directory": "dimensions/minecraft/overworld/region",
+      "checked_regions": [
+        "r.2047.2047.mca",
+        "r.2047.2048.mca",
+        "r.2048.2047.mca",
+        "r.2048.2048.mca"
+      ],
+      "existing": []
+    },
+    "visible_s": 7.551660542,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 7517.31075,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 7551.660542,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 8774.567708,
+        "installed": 49,
+        "installed_including_outside_square": 49,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 49
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 35457.991083,
+        "installed": 1024,
+        "installed_including_outside_square": 1080,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 1080
+      }
+    ]
+  },
+  {
+    "name": "f2",
+    "mode": "abto",
+    "trial": "20261231-231930-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 4.7480655,
+    "near_s": 5.775497917,
+    "all_s": 18.406488292,
+    "chunks_per_s": 55.632556506993275,
+    "extra": 48,
+    "net_full": 0,
+    "no_early_void": true,
+    "rx": 1561109,
+    "tx": 466388,
+    "clock_offset_ms": 343.298816,
+    "clock_samples": [
+      {
+        "rtt_ms": 20.903,
+        "remote_minus_local_ms": 342.170368
+      },
+      {
+        "rtt_ms": 21.558,
+        "remote_minus_local_ms": 344.427264
+      }
+    ],
+    "total": 2027497,
+    "bytes_per_received": 1891.321828358209,
+    "mismatch": 0,
+    "acks_in_jfr_window": 1080,
+    "offer_p95_ms": 799.085,
+    "client": {
+      "visible": 10,
+      "workers": 5,
+      "cpu_s": 96.42886426039188,
+      "cpu_pct": 52.39740831762432,
+      "gen_s": 28.21356075175258,
+      "gen_pct": 15.330653058525115,
+      "codec_s": 1.373713,
+      "candidate_s": 3.13386585533796,
+      "cpu_ms_per_chunk": 89.95229875036556,
+      "peak_gen_cores": 2.6642237202329997,
+      "peak_window_s": 1.009073292,
+      "max_sample_gap_ms": 266
+    },
+    "server": {
+      "visible": 20,
+      "workers": 4,
+      "cpu_s": 66.30271294044962,
+      "cpu_pct": 18.013746968572118,
+      "gen_s": 15.641641115,
+      "gen_pct": 4.2496687197685805,
+      "codec_s": 3.1024597412305757,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 61.8495456534045,
+      "peak_gen_cores": 2.0855984310072344,
+      "peak_window_s": 1.227014453,
+      "max_sample_gap_ms": 256.0
+    },
+    "server_behind_warn": 0,
+    "trace": {
+      "client": {
+        "start_ms": 1798726796210,
+        "end_ms": 1798726814613,
+        "ABTO-worldgen-0": 358,
+        "ABTO-worldgen-1": 347,
+        "ABTO-worldgen-2": 325,
+        "ABTO-worldgen-3": 334,
+        "ABTO-worldgen-4": 294,
+        "aquifer": 175,
+        "columns": 452,
+        "decoration": 663,
+        "features": 1481,
+        "noise": 1744,
+        "ore": 242,
+        "samples": 1658
+      },
+      "server": {
+        "start_ms": 1798726796553,
+        "end_ms": 1798726814957,
+        "ABTO-worldgen-0": 379,
+        "ABTO-worldgen-1": 367,
+        "ABTO-worldgen-2": 357,
+        "ABTO-worldgen-3": 355,
+        "aquifer": 198,
+        "columns": 497,
+        "decoration": 508,
+        "features": 1852,
+        "noise": 2112,
+        "ore": 179,
+        "samples": 1458,
+        "strict_match": 1080,
+        "offer_p95": 799.084738
+      }
+    },
+    "visible_s": 4.767532083,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 4748.0655,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 82316,
+        "tcp_payload_sent_bytes": 3529,
+        "network_full": 0
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4767.532083,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 84160,
+        "tcp_payload_sent_bytes": 3953,
+        "network_full": 0
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 5775.497917,
+        "installed": 55,
+        "installed_including_outside_square": 55,
+        "tcp_payload_received_bytes": 219887,
+        "tcp_payload_sent_bytes": 28765,
+        "network_full": 0
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 18406.488292,
+        "installed": 1024,
+        "installed_including_outside_square": 1072,
+        "tcp_payload_received_bytes": 1561109,
+        "tcp_payload_sent_bytes": 466388,
+        "network_full": 0
+      }
+    ],
+    "config": {
+      "column_order": true,
+      "server_generation_ceiling_override": 4,
+      "incremental_residency": true,
+      "client_sha256": "9254b68ef4ad0c3fbf2eeb2d488dcd7d3ce4d943bc0d3345b1ae6461dae48a14",
+      "server_sha256": "83d6660750eca381d5f7b7bbb275fece1add0388828a5e71c82c52198a284e26"
+    }
+  },
+  {
+    "name": "v2",
+    "mode": "vanilla",
+    "trial": "20261231-232024-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 6.1499325,
+    "near_s": 6.879190667,
+    "all_s": 21.997985167,
+    "chunks_per_s": 46.549717723064056,
+    "extra": 56,
+    "net_full": 1080,
+    "no_early_void": true,
+    "rx": 6401367,
+    "tx": 3023,
+    "clock_offset_ms": 300.674688,
+    "clock_samples": [
+      {
+        "rtt_ms": 23.285,
+        "remote_minus_local_ms": 345.516032
+      },
+      {
+        "rtt_ms": 20.628,
+        "remote_minus_local_ms": 255.833344
+      }
+    ],
+    "total": 6404390,
+    "bytes_per_received": 5929.990740740741,
+    "client": {
+      "visible": 10,
+      "workers": 0,
+      "cpu_s": 28.45207775004596,
+      "cpu_pct": 12.93589610020816,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 26.34451643522774,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.021877208,
+      "max_sample_gap_ms": 320
+    },
+    "server": {
+      "visible": 20,
+      "workers": 0,
+      "cpu_s": 83.461486069037,
+      "cpu_pct": 18.973115454745468,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 77.27915376762685,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.237241244,
+      "max_sample_gap_ms": 256.0
+    },
+    "server_behind_warn": 0,
+    "visible_s": 6.209565834,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 6149.9325,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 197796,
+        "tcp_payload_sent_bytes": 835,
+        "network_full": 19
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 6209.565834,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 239869,
+        "tcp_payload_sent_bytes": 890,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 6879.190667,
+        "installed": 49,
+        "installed_including_outside_square": 49,
+        "tcp_payload_received_bytes": 410112,
+        "tcp_payload_sent_bytes": 962,
+        "network_full": 49
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 21997.985167,
+        "installed": 1024,
+        "installed_including_outside_square": 1080,
+        "tcp_payload_received_bytes": 6401367,
+        "tcp_payload_sent_bytes": 3023,
+        "network_full": 1080
+      }
+    ]
+  },
+  {
+    "name": "l2",
+    "mode": "local",
+    "trial": "20261231-232119-controlled-chunks",
+    "transport": "integrated-memory-connection",
+    "first_s": 8.347024458,
+    "near_s": 10.118306208,
+    "all_s": 38.501612083,
+    "chunks_per_s": 26.596288949992744,
+    "extra": 59,
+    "fresh": {
+      "region_directory": "dimensions/minecraft/overworld/region",
+      "checked_regions": [
+        "r.2047.2047.mca",
+        "r.2047.2048.mca",
+        "r.2048.2047.mca",
+        "r.2048.2048.mca"
+      ],
+      "existing": []
+    },
+    "visible_s": 8.371754375,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 8347.024458,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 8371.754375,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 10118.306208,
+        "installed": 52,
+        "installed_including_outside_square": 52,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 52
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 38501.612083,
+        "installed": 1024,
+        "installed_including_outside_square": 1083,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 1083
+      }
+    ]
+  },
+  {
+    "name": "f3",
+    "mode": "abto",
+    "trial": "20261231-232231-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 3.995828458,
+    "near_s": 4.842938375,
+    "all_s": 16.104833958,
+    "chunks_per_s": 63.58339382265614,
+    "extra": 49,
+    "net_full": 0,
+    "no_early_void": true,
+    "rx": 1548771,
+    "tx": 463463,
+    "clock_offset_ms": 259.145088,
+    "clock_samples": [
+      {
+        "rtt_ms": 23.597,
+        "remote_minus_local_ms": 259.318016
+      },
+      {
+        "rtt_ms": 20.774,
+        "remote_minus_local_ms": 258.97216
+      }
+    ],
+    "total": 2012234,
+    "bytes_per_received": 1875.3345759552656,
+    "mismatch": 0,
+    "acks_in_jfr_window": 1073,
+    "offer_p95_ms": 651.352,
+    "client": {
+      "visible": 10,
+      "workers": 5,
+      "cpu_s": 89.29052145854749,
+      "cpu_pct": 55.4514130630984,
+      "gen_s": 26.527606235462265,
+      "gen_pct": 16.474237432029575,
+      "codec_s": 1.308663,
+      "candidate_s": 2.947400938460748,
+      "cpu_ms_per_chunk": 83.21577023163792,
+      "peak_gen_cores": 2.8323219506272923,
+      "peak_window_s": 1.021374,
+      "max_sample_gap_ms": 267
+    },
+    "server": {
+      "visible": 20,
+      "workers": 4,
+      "cpu_s": 66.87890087512112,
+      "cpu_pct": 20.766647439471022,
+      "gen_s": 15.975403971,
+      "gen_pct": 4.960541779661559,
+      "codec_s": 2.9548685896676887,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 62.328891775508964,
+      "peak_gen_cores": 2.1956168260963924,
+      "peak_window_s": 1.227628864,
+      "max_sample_gap_ms": 258.0
+    },
+    "server_behind_warn": 0,
+    "trace": {
+      "client": {
+        "start_ms": 1798726975482,
+        "end_ms": 1798726991584,
+        "ABTO-worldgen-0": 346,
+        "ABTO-worldgen-1": 343,
+        "ABTO-worldgen-2": 321,
+        "ABTO-worldgen-3": 308,
+        "ABTO-worldgen-4": 290,
+        "aquifer": 185,
+        "columns": 455,
+        "decoration": 618,
+        "features": 1483,
+        "noise": 1747,
+        "ore": 209,
+        "samples": 1608
+      },
+      "server": {
+        "start_ms": 1798726975741,
+        "end_ms": 1798726991844,
+        "ABTO-worldgen-0": 385,
+        "ABTO-worldgen-1": 377,
+        "ABTO-worldgen-2": 375,
+        "ABTO-worldgen-3": 362,
+        "aquifer": 206,
+        "columns": 475,
+        "decoration": 553,
+        "features": 1852,
+        "noise": 2112,
+        "ore": 199,
+        "samples": 1499,
+        "strict_match": 1073,
+        "offer_p95": 651.351671
+      }
+    },
+    "visible_s": 4.022661333,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 3995.828458,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 84395,
+        "tcp_payload_sent_bytes": 3964,
+        "network_full": 0
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4022.661333,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 85596,
+        "tcp_payload_sent_bytes": 4258,
+        "network_full": 0
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 4842.938375,
+        "installed": 51,
+        "installed_including_outside_square": 51,
+        "tcp_payload_received_bytes": 207560,
+        "tcp_payload_sent_bytes": 27398,
+        "network_full": 0
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 16104.833958,
+        "installed": 1024,
+        "installed_including_outside_square": 1073,
+        "tcp_payload_received_bytes": 1548771,
+        "tcp_payload_sent_bytes": 463463,
+        "network_full": 0
+      }
+    ],
+    "config": {
+      "column_order": true,
+      "server_generation_ceiling_override": 4,
+      "incremental_residency": true,
+      "client_sha256": "9254b68ef4ad0c3fbf2eeb2d488dcd7d3ce4d943bc0d3345b1ae6461dae48a14",
+      "server_sha256": "83d6660750eca381d5f7b7bbb275fece1add0388828a5e71c82c52198a284e26"
+    }
+  },
+  {
+    "name": "v3",
+    "mode": "vanilla",
+    "trial": "20261231-232321-controlled-chunks",
+    "transport": "ssh-forward-mac-arm-to-debian-x86_64",
+    "audit": false,
+    "first_s": 4.33154075,
+    "near_s": 5.058478333,
+    "all_s": 20.295492582999998,
+    "chunks_per_s": 50.454552695002214,
+    "extra": 63,
+    "net_full": 1087,
+    "no_early_void": true,
+    "rx": 6448246,
+    "tx": 3134,
+    "clock_offset_ms": 259.099136,
+    "clock_samples": [
+      {
+        "rtt_ms": 21.413,
+        "remote_minus_local_ms": 258.209024
+      },
+      {
+        "rtt_ms": 21.074,
+        "remote_minus_local_ms": 259.989248
+      }
+    ],
+    "total": 6451380,
+    "bytes_per_received": 5935.0321987120515,
+    "client": {
+      "visible": 10,
+      "workers": 0,
+      "cpu_s": 24.400670058428855,
+      "cpu_pct": 12.02466584625361,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 22.447718545012748,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.255890083,
+      "max_sample_gap_ms": 264
+    },
+    "server": {
+      "visible": 20,
+      "workers": 0,
+      "cpu_s": 86.60794557601686,
+      "cpu_pct": 21.340225548895823,
+      "gen_s": 0.0,
+      "gen_pct": 0.0,
+      "codec_s": 0.0,
+      "candidate_s": 0.0,
+      "cpu_ms_per_chunk": 79.67612288502012,
+      "peak_gen_cores": 0.0,
+      "peak_window_s": 1.229737795,
+      "max_sample_gap_ms": 254.0
+    },
+    "server_behind_warn": 0,
+    "visible_s": 4.5134007910000005,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 4331.54075,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 199299,
+        "tcp_payload_sent_bytes": 835,
+        "network_full": 19
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 4513.400791,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 241025,
+        "tcp_payload_sent_bytes": 900,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 5058.478333,
+        "installed": 49,
+        "installed_including_outside_square": 49,
+        "tcp_payload_received_bytes": 409442,
+        "tcp_payload_sent_bytes": 966,
+        "network_full": 49
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 20295.492583,
+        "installed": 1024,
+        "installed_including_outside_square": 1087,
+        "tcp_payload_received_bytes": 6448246,
+        "tcp_payload_sent_bytes": 3134,
+        "network_full": 1087
+      }
+    ]
+  },
+  {
+    "name": "l3",
+    "mode": "local",
+    "trial": "20261231-232413-controlled-chunks",
+    "transport": "integrated-memory-connection",
+    "first_s": 7.354951708,
+    "near_s": 8.781359542,
+    "all_s": 33.796839458,
+    "chunks_per_s": 30.298691132718044,
+    "extra": 56,
+    "fresh": {
+      "region_directory": "dimensions/minecraft/overworld/region",
+      "checked_regions": [
+        "r.2047.2047.mca",
+        "r.2047.2048.mca",
+        "r.2048.2047.mca",
+        "r.2048.2048.mca"
+      ],
+      "existing": []
+    },
+    "visible_s": 7.3837864170000005,
+    "power": {
+      "before": "Now drawing from 'Battery Power'",
+      "after": "Now drawing from 'Battery Power'"
+    },
+    "milestones": [
+      {
+        "event": "first_chunk",
+        "milliseconds": 7354.951708,
+        "installed": 1,
+        "installed_including_outside_square": 1,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "visible_player_chunk",
+        "milliseconds": 7383.786417,
+        "installed": 25,
+        "installed_including_outside_square": 25,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 25
+      },
+      {
+        "event": "nearby_7x7_ready",
+        "milliseconds": 8781.359542,
+        "installed": 49,
+        "installed_including_outside_square": 49,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 49
+      },
+      {
+        "event": "installed_target",
+        "milliseconds": 33796.839458,
+        "installed": 1024,
+        "installed_including_outside_square": 1080,
+        "tcp_payload_received_bytes": 0,
+        "tcp_payload_sent_bytes": 0,
+        "network_full": 1080
+      }
+    ]
+  }
+]

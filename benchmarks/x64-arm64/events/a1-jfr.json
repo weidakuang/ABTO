@@ -1,0 +1,35 @@
+{
+  "client": {
+    "start_ms": 1798726475331,
+    "end_ms": 1798726497219,
+    "ABTO-worldgen-0": 338,
+    "ABTO-worldgen-1": 374,
+    "ABTO-worldgen-2": 369,
+    "ABTO-worldgen-3": 341,
+    "ABTO-worldgen-4": 314,
+    "aquifer": 188,
+    "columns": 520,
+    "decoration": 681,
+    "features": 1470,
+    "noise": 1744,
+    "ore": 249,
+    "samples": 1736
+  },
+  "server": {
+    "start_ms": 1798726475655,
+    "end_ms": 1798726497542,
+    "ABTO-worldgen-0": 387,
+    "ABTO-worldgen-1": 400,
+    "ABTO-worldgen-2": 382,
+    "ABTO-worldgen-3": 387,
+    "aquifer": 202,
+    "columns": 472,
+    "decoration": 573,
+    "features": 1852,
+    "noise": 2112,
+    "ore": 190,
+    "samples": 1556,
+    "strict_match": 1072,
+    "offer_p95": 898.823523
+  }
+}

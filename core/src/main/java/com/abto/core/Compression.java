@@ -1,0 +1,61 @@
+package com.abto.core;
+
+import java.io.*;
+import java.util.zip.*;
+
+public final class Compression {
+    private Compression() {}
+    public static byte[] compress(byte[] bytes) {
+        return compress(bytes,3);
+    }
+    public static byte[] compress(byte[] bytes,int level) {
+        var deflater = new Deflater(level);
+        try {
+            deflater.setInput(bytes); deflater.finish();
+            var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
+            while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer));
+            return out.toByteArray();
+        } finally { deflater.end(); }
+    }
+    public static byte[] decompress(byte[] bytes, int limit) throws IOException {
+        var inflater = new Inflater();
+        try {
+            inflater.setInput(bytes); var out = new ByteArrayOutputStream(); var buffer = new byte[8192];
+            while (!inflater.finished()) {
+                int n = inflater.inflate(buffer);
+                if (out.size() + (long)n > limit) throw new IOException("decompression limit");
+                if (n == 0 && !inflater.finished()) throw new IOException("incomplete/unsupported compressed stream");
+                out.write(buffer, 0, n);
+            }
+            if (inflater.getRemaining() != 0) throw new IOException("trailing compressed data");
+            return out.toByteArray();
+        } catch (DataFormatException e) { throw new IOException("invalid compression", e); }
+        finally { inflater.end(); }
+    }
+    public enum Kind { FULL, DELTA }
+    public record Choice(Kind kind, byte[] compressed) {
+        public Choice { compressed = compressed.clone(); }
+        @Override public byte[] compressed() { return compressed.clone(); }
+    }
+    /** Full bytes must be the actual vanilla wire encoding; include framing costs in both candidates. */
+    public static Choice choose(Snapshot baseline, Snapshot target, byte[] vanillaFull, int fullOverhead, int deltaOverhead) {
+        byte[] full = compress(vanillaFull);
+        if (baseline != null) {
+            byte[] delta = compress(Delta.between(baseline, target).encode());
+            if ((long)delta.length + deltaOverhead < (long)full.length + fullOverhead) return new Choice(Kind.DELTA, delta);
+        }
+        return new Choice(Kind.FULL, full);
+    }
+    /** Actual native packet including its id, vanilla zlib level/threshold, conservative TLS framing allowance. */
+    public static Choice chooseForVanilla(Snapshot baseline,Snapshot target,byte[] vanillaPacket,int threshold,int deltaEnvelope) {
+        return choosePatchForVanilla(baseline==null?null:Delta.between(baseline,target),vanillaPacket,threshold,deltaEnvelope);
+    }
+    public static Choice choosePatchForVanilla(Delta delta,byte[] vanillaPacket,int threshold,int deltaEnvelope) {
+        byte[] full=threshold>=0&&vanillaPacket.length>=threshold?compress(vanillaPacket,Deflater.DEFAULT_COMPRESSION):vanillaPacket;
+        if(delta!=null){byte[] patch=compress(delta.encode());
+            long framing=deltaEnvelope+256L+128L*(1+patch.length/16384);
+            if(patch.length+framing<full.length)return new Choice(Kind.DELTA,patch);
+        }
+        return new Choice(Kind.FULL,full);
+    }
+}

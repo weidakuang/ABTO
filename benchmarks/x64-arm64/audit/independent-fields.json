@@ -1,0 +1,18 @@
+{
+  "pristine": {
+    "compared": 1024,
+    "block_states_compared": 100663296,
+    "biomes_compared": 1572864,
+    "different": [],
+    "server_snapshot_missing": [],
+    "excluded_outside_target": 52
+  },
+  "authority": {
+    "compared": 1024,
+    "block_states_compared": 100663296,
+    "biomes_compared": 1572864,
+    "different": [],
+    "server_snapshot_missing": [],
+    "excluded_outside_target": 49
+  }
+}
