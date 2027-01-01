@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[65,66)"
+license="MIT"
+[[mods]]
+modId="independent_terrain_probe"
+version="1.0.0"
+displayName="Independent Forge integration probe"
+description='''Local integration test.'''

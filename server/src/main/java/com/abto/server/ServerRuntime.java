@@ -177,8 +177,9 @@ public final class ServerRuntime {
         final java.util.function.Consumer<Frames.Message> outbound;
         final long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(30);
         final boolean strict;final Map<Long,StrictTransfers.Initial> initials=new LinkedHashMap<>();int updateCount,updateBytes;long priorityRefreshAt;
+        int replenishedAt=Integer.MIN_VALUE;
         final Map<Long,StrictTransfers.Initial> offeredById=new HashMap<>();
-        Protocol.Config config;boolean ready,localGeneration,generationEligible,modernClient;volatile boolean closed;
+        Protocol.Config config;boolean ready,localGeneration,generationEligible,modernClient,verifiedFull;volatile boolean closed;
         final WorkCredits credits;
         final WorkCredits transfers=new WorkCredits(Protocol.MAX_CANDIDATE_WINDOW);
         Set<Long> cacheHints=Set.of();long demandSequence;String demandDimension="";final Map<Long,Integer> demand=new HashMap<>();
@@ -236,10 +237,13 @@ public final class ServerRuntime {
                 if(strict)StrictTransfers.message(this,m);else ServerTransfers.message(this,m);return;
             }
             byte[] hello=m.body();
-            if(m.type()!=Frames.HELLO||m.request()!=0||config==null||hello.length!=33||(hello[32]!=0&&hello[32]!=2&&hello[32]!=3)||!MessageDigest.isEqual(Arrays.copyOf(hello,32),config.fingerprint()))
+            if(m.type()!=Frames.HELLO||m.request()!=0||config==null||hello.length!=33||!MessageDigest.isEqual(Arrays.copyOf(hello,32),config.fingerprint()))
                 throw new IllegalStateException("ABTO unexpected application state/registry mismatch");
-            if(strict&&hello[32]!=3)throw new IllegalStateException("strict generation capability required");
-            modernClient=hello[32]==3;generationEligible=(hello[32]==2||modernClient)&&!config.generator().equals(GenerationDescriptor.NATIVE);ready=true;
+            verifiedFull=strict&&hello[32]==Protocol.VERIFIED_FULL;
+            if(hello[32]!=0&&hello[32]!=2&&hello[32]!=3&&!verifiedFull)
+                throw new IllegalStateException("unsupported chunk capability");
+            if(strict&&hello[32]!=3&&!verifiedFull)throw new IllegalStateException("strict generation capability required");
+            modernClient=hello[32]==3||verifiedFull;generationEligible=(hello[32]==2||modernClient)&&!config.generator().equals(GenerationDescriptor.NATIVE);ready=true;
         }
         void fail(Throwable error) {
             com.mojang.logging.LogUtils.getLogger().error("ABTO server session failed",error);

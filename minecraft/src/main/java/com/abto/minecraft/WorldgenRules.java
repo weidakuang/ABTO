@@ -23,6 +23,7 @@ public final class WorldgenRules {
         GENERATORS.register("ordered_noise_v3",()->TiledNoiseGenerator.TILED_CODEC);
         GENERATORS.register("ordered_noise_v4",()->WideNoiseGenerator.WIDE_CODEC);
         GENERATORS.register("ordered_noise_v5",()->ColumnNoiseGenerator.COLUMN_CODEC);
+        GENERATORS.register("relief_noise_v6",()->ReliefGenerator.RELIEF_CODEC);
     }
     private WorldgenRules(){}
     public static TicketType dependencyTicket(){return DEPENDENCY.get();}

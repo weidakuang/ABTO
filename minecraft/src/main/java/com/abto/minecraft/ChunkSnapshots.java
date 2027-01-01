@@ -179,12 +179,16 @@ public final class ChunkSnapshots {
         var encodedSections=new FriendlyByteBuf(Unpooled.buffer());
         var wire=new RegistryFriendlyByteBuf(Unpooled.buffer(),registries);
         try {
+            PalettedContainerFactory factory=null;
             for(int i=0;i<count;i++) {
                 // Equality of canonical fields, not a hash alone, guards every reuse.
                 // Changed sections take the original validated reconstruction path.
                 if(generated!=null&&i<generated.sections.length&&snapshot.samePart(generated.snapshot,i+1))
                     encodedSections.writeBytes(generated.sections[i]);
-                else section(snapshot.part(i+1),registries).write(encodedSections);
+                else {
+                    if(factory==null)factory=PalettedContainerFactory.create(registries);
+                    section(snapshot.part(i+1),registries,factory).write(encodedSections);
+                }
             }
             wire.writeInt(x);wire.writeInt(z);
             wire.writeVarInt(heights.size());
@@ -200,38 +204,45 @@ public final class ChunkSnapshots {
     }
     /** These containers are private and unpublished throughout construction. */
     static LevelChunkSection section(byte[] bytes,RegistryAccess registries)throws IOException {
+        return section(bytes,registries,PalettedContainerFactory.create(registries));
+    }
+    private static LevelChunkSection section(byte[] bytes,RegistryAccess registries,PalettedContainerFactory factory)throws IOException {
         if(bytes==null||bytes.length<4096*4)throw new IOException("short section");
-        var in=Binary.input(bytes);
-        in.skipNBytes(4096*4);
-        var factory=PalettedContainerFactory.create(registries);
-        var states=factory.createForBlockStates();var biomes=factory.createForBiomes();
         var blockIds=java.nio.ByteBuffer.wrap(bytes);
-        var empty=states.get(0,0,0);
         int last=blockIds.getInt(0);
         var state=last<0?null:Block.BLOCK_STATE_REGISTRY.byId(last);
         if(state==null)throw new IOException("unknown block state");
-        if(state!=empty||Arrays.mismatch(bytes,0,4095*4,bytes,4,4096*4)!=-1){
-            for(int i=0;i<4096;i++){
+        var initial=state;
+        var states=new PalettedContainer<>(initial,factory.blockStatesStrategy());
+        if(Arrays.mismatch(bytes,0,4095*4,bytes,4,4096*4)!=-1){
+            for(int i=1;i<4096;i++){
                 int id=blockIds.getInt(i*4);
                 if(id!=last){
                     state=id<0?null:Block.BLOCK_STATE_REGISTRY.byId(id);
                     if(state==null)throw new IOException("unknown block state");
                     last=id;
                 }
-                if(state!=empty)states.getAndSetUnchecked(i&15,i>>>8,(i>>>4)&15,state);
+                if(state!=initial)states.getAndSetUnchecked(i&15,i>>>8,(i>>>4)&15,state);
             }
         }
         var biomeRegistry=registries.lookupOrThrow(Registries.BIOME);
-        String lastName=null;
+        var in=Binary.input(bytes);
+        in.skipNBytes(4096*4);
+        int previous=-1,length=0;
         Holder<net.minecraft.world.level.biome.Biome> biome=null;
-        for(int y=0;y<4;y++)for(int z=0;z<4;z++)for(int x=0;x<4;x++) {
-            String name=Binary.string(in,256);
-            if(!name.equals(lastName)){
+        PalettedContainer<Holder<net.minecraft.world.level.biome.Biome>> biomes=null;
+        for(int i=0;i<64;i++){
+            int offset=bytes.length-in.available();
+            if(previous>=0&&in.available()>=length&&Arrays.equals(bytes,previous,previous+length,bytes,offset,offset+length)){
+                in.skipNBytes(length);
+            }else{
+                String name=Binary.string(in,256);
                 var key=net.minecraft.resources.ResourceKey.create(Registries.BIOME,Identifier.parse(name));
                 biome=biomeRegistry.getOrThrow(key);
-                lastName=name;
+                previous=offset;length=bytes.length-in.available()-offset;
             }
-            biomes.getAndSetUnchecked(x,y,z,biome);
+            if(i==0)biomes=new PalettedContainer<>(biome,factory.biomeStrategy());
+            else if(biome!=biomes.get(0,0,0))biomes.getAndSetUnchecked(i&3,i>>>4,(i>>>2)&3,biome);
         }
         Binary.end(in);return new LevelChunkSection(states,biomes);
     }

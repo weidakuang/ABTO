@@ -1,5 +1,15 @@
 # ABTO benchmark archive
 
+**0.2.0** · [Benchmark PDF](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-0.2.0-benchmarks.pdf) · [Comparison with 0.1.4 Beta](v20-release/README.md) · [Test conditions and reproduction](v20-release/METHOD.md) · [36 phase measurements](v20-release/windows.csv) · [Recalculate](v20-release/verify.py) · [Release checks](v20-release/RELEASE-CHECKS.md)
+
+The 0.2.0 comparison uses the last hybrid build labeled `0.1.5-dev`. The earlier reports below describe separate experiments with different generators, delivery policies and JVM settings. Use comparisons within each report. The Compact, C2ME and two-machine results came from different runs.
+
+**0.1.5-dev hybrid build** · [Hybrid, dual, full and C2ME](v20-fusion/README.md) · [Method](v20-fusion/METHOD.md) · [Raw delivery data](v20-fusion/delivery.csv) · [Recompute](v20-fusion/verify.py)
+
+**0.1.5-dev speed build** · [C2ME and ABTO V5/V6](v20-speed/README.md) · [Method](v20-speed/METHOD.md) · [Delivery](v20-speed/delivery.csv) · [Dedicated server](v20-speed/generation.csv)
+
+**0.1.5 development** · [Protocol 20 delivery and recovery](v20/README.md) · [Method](v20/METHOD.md)
+
 **0.1.4 Beta** · [Protocol 19 results](v19/README.md) · [Methods](v19/METHOD.md) · [39 measurement windows](v19/trials.csv) · [Lighting](v19/lighting/README.md) · [Release checks](v19/RELEASE-CHECKS.md)
 
 **Vanilla, Forge, C2ME and ABTO** · [Overview](four-way/README.md) · [Full tables](four-way/TABLES.md) · [Method](four-way/METHOD.md) · [48 measurements](four-way/measured.csv) · [75 historical runs](four-way/HISTORY.md)

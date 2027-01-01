@@ -1,0 +1,29 @@
+[
+  {
+    "build": "p20",
+    "step": 0,
+    "center": 65536,
+    "seconds": 7.579,
+    "cpu_s": 30.91,
+    "peak_MiB": 968,
+    "checks": 85
+  },
+  {
+    "build": "p20",
+    "step": 1,
+    "center": 65664,
+    "seconds": 8.207,
+    "cpu_s": 12.76,
+    "peak_MiB": 1869,
+    "checks": 92
+  },
+  {
+    "build": "p20",
+    "step": 2,
+    "center": 65792,
+    "seconds": 4.985,
+    "cpu_s": 8.84,
+    "peak_MiB": 1876,
+    "checks": 56
+  }
+]

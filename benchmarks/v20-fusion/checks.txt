@@ -1,0 +1,22 @@
+[v5pristine]
+ABTO_PRISTINE_DIGEST_PASS samples=768 digest=aafea086dd6ef8fc538588dc65a716cedf385997363323b78982d9ca0fa336f4
+[v6pristine]
+ABTO_PRISTINE_DIGEST_PASS samples=768 digest=41ed11cf3589e1e719478578e92344ce903fbb744d5b8ab6b3efca33bb4a9bca
+[v6reference]
+ABTO_PRISTINE_DIGEST_PASS samples=768 digest=41ed11cf3589e1e719478578e92344ce903fbb744d5b8ab6b3efca33bb4a9bca
+[v6matrix]
+ABTO_AUTHORITY_DETERMINISM_PASS comparisons=18
+[v5recovery]
+ABTO_BASELINE_RECONSTRUCTION_PASS independent_proof=true authority_unchanged=true full=0
+ABTO_READY_SELECTION_PASS quota=1 blocked_nearest_retained=true verified_farther_sent=true
+ABTO_DEMAND_ADMISSION_PASS requested_only=true tracked_only=true stale_ignored=true split_credits=true duplicate_release=true
+ABTO_CACHE_PASS exact=true stale_rechallenged=true
+ABTO_VERIFIED_RECOVERY_PASS isolated=true correction=true local_failure=true bounded_retry=true
+ABTO_STRICT_TRANSFER_PASS full=0 delta=0 hmac=true snapshot_frozen=true native_updates_ordered=true queue_released=true
+[v6recovery]
+ABTO_BASELINE_RECONSTRUCTION_PASS independent_proof=true authority_unchanged=true full=0
+ABTO_READY_SELECTION_PASS quota=1 blocked_nearest_retained=true verified_farther_sent=true
+ABTO_DEMAND_ADMISSION_PASS requested_only=true tracked_only=true stale_ignored=true split_credits=true duplicate_release=true
+ABTO_CACHE_PASS exact=true stale_rechallenged=true
+ABTO_VERIFIED_RECOVERY_PASS isolated=true correction=true local_failure=true bounded_retry=true
+ABTO_STRICT_TRANSFER_PASS full=0 delta=0 hmac=true snapshot_frozen=true native_updates_ordered=true queue_released=true

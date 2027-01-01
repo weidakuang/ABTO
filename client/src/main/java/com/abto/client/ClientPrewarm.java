@@ -70,7 +70,7 @@ public final class ClientPrewarm {
         if(s==null||s.closed||s.config==null||s.connection!=connection||!connection.isConnected()
             ||s.registriesReady.isDone()||mc.level!=null||mc.getSingleplayerServer()!=null)return;
         try{
-            if(!awaitRetirement(connection,()->prepare(connection)))return;
+            if(ClientRuntime.PREFER_FULL||!awaitRetirement(connection,()->prepare(connection)))return;
             if(connection.getPacketListener() instanceof ConfigurationPreload preload&&preload.abto$prepareRegistries()){
                 s.registriesReady.complete(null);Measurements.pipeline("prewarm_registries_ready",s.started);
             }
@@ -127,6 +127,10 @@ public final class ClientPrewarm {
                     ||!GenerationDescriptor.ordered(config.generator())||!MessageDigest.isEqual(config.fingerprint(),GenerationDescriptor.fingerprint(config.generator())))throw new IllegalStateException("prewarm account/generator mismatch");
                 confirm(trust,challenge);
                 generatorBinding=config.generatorBinding();
+                if(ClientRuntime.PREFER_FULL){
+                    pipe.send(new Frames.Message(Frames.HELLO,0,config.fingerprint()));
+                    return;
+                }
                 generation=new MemoryGeneration(config.generator(),Minecraft.getInstance(),true,true,registriesReady);
                 prepare(connection);
                 if(closed)return;
@@ -138,7 +142,7 @@ public final class ClientPrewarm {
             var context=Prewarm.decode(config,message.body());
             if(!com.google.gson.JsonParser.parseString(config.generator()).getAsJsonObject().getAsJsonObject("dimensions").has(context.dimension()))throw new IllegalStateException("unknown prewarm dimension");
             hint=true;
-            if(ClientRuntime.hasConfirmedChunk(trust,config,context))return;
+            if(ClientRuntime.PREFER_FULL||ClientRuntime.hasConfirmedChunk(trust,config,context))return;
             // Keep only the bounded native RAM generation context. These chunks never
             // grant installation permission; play independently requests and verifies them.
             // Two same-host controls improved the nearby ring but delayed the first

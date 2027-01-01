@@ -5,7 +5,8 @@ import java.util.*;
 
 /** Strict, versioned application records carried inside authenticated TLS. */
 public final class Protocol {
-    public static final int VERSION=19;
+    public static final int VERSION=20;
+    public static final byte VERIFIED_FULL=4;
     /** Live transfers, not CPU threads. Lets generation overlap proof/update round trips. */
     public static final int MAX_CANDIDATE_WINDOW=64;
     private Protocol() {}

@@ -359,7 +359,7 @@ public final class MemoryGeneration implements AutoCloseable {
         storage=LevelStorageSource.createDefault(memory.getPath("/abto")).createAccess("candidate");
         if(stem==null)loadResources();
         if(closed)throw new CancellationException("session ended");
-        server=new MemoryServer(storage,packs,stem,workers);
+        server=new MemoryServer(storage,packs,stem,workers,pristine);
         worldsOpened.incrementAndGet();
         refreshPriorities();
     }

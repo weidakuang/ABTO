@@ -1,0 +1,2 @@
+AArch64 server  columns=327680 sha256=628fad3ec6a240e0b49a5e1e55db94f037e180ae29ed06d62d7c32547e6aa58d
+x86_64 client (Rosetta)  columns=327680 sha256=628fad3ec6a240e0b49a5e1e55db94f037e180ae29ed06d62d7c32547e6aa58d

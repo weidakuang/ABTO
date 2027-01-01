@@ -22,6 +22,7 @@ public final class CanonicalSectionEncoding {
     private final BlockState[] states=new BlockState[128];
     private final int[] registryIds=new int[128];
 
+    private final java.util.IdentityHashMap<Holder<Biome>,byte[]> labels=new java.util.IdentityHashMap<>();
     private BlockState uniformState;
     private Holder<Biome> uniformBiome;
     private Snapshot.Part uniformPart;
@@ -56,6 +57,18 @@ public final class CanonicalSectionEncoding {
                 return null;
             }
         }
+    }
+
+    static long[] rockStorage(PalettedContainer<BlockState> states,BlockState rock){
+        if(READER==null)return null;
+        try{
+            var data=READER.data.get(states);
+            if(!(READER.bits.get(data) instanceof SimpleBitStorage storage)
+                ||storage.getBits()!=4||storage.getSize()!=4096
+                ||!(READER.palette.get(data) instanceof net.minecraft.world.level.chunk.LinearPalette<?> palette)
+                ||palette.getSize()<2||palette.valueFor(1)!=rock)return null;
+            return storage.getRaw();
+        }catch(IllegalAccessException unsupported){return null;}
     }
 
     @SuppressWarnings("unchecked")
@@ -94,7 +107,7 @@ public final class CanonicalSectionEncoding {
             var biome=section.getNoiseBiome(x,y,z);
             if(biome!=lastBiome){
                 lastBiome=biome;
-                lastName=biome.unwrapKey().orElseThrow().identifier().toString().getBytes(StandardCharsets.UTF_8);
+                lastName=labels.computeIfAbsent(biome,b->b.unwrapKey().orElseThrow().identifier().toString().getBytes(StandardCharsets.UTF_8));
             }
             names[index++]=lastName;
         }

@@ -81,8 +81,11 @@ subprocess.run([str(checkout/'gradlew'),'-p',str(checkout),'verify','dist',':ser
                 '--console=plain',*(['--offline'] if args.offline else [])],check=True)
 release=root/'build'/('protected-development' if args.protected else 'development-release')
 release.mkdir(parents=True, exist_ok=True)
-status = 'BETA' if version.endswith('-beta') else 'DEVELOPMENT'
-manifest = {'version':version,'status':status+'; not production acceptance', 'minecraft':'26.2', 'forge':'65.1.3', 'java':25,
+if args.protected and re.fullmatch(r'\d+\.\d+\.\d+', version):
+    status = 'RELEASE'
+else:
+    status = 'BETA' if version.endswith('-beta') else 'DEVELOPMENT'
+manifest = {'version':version,'status':status if status == 'RELEASE' else status+'; not production acceptance', 'minecraft':'26.2', 'forge':'65.1.3', 'java':25,
             'serverIdentity':'per-server-tofu','protocol':int(protocol_version),'signerSpkiSha256':signer,'restricted':args.protected, 'files':{}}
 for side in ('client','server'):
     source = checkout/side/'build'/'obfuscated'/f'ABTO-{side}-{version}.jar'

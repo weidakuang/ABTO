@@ -38,6 +38,9 @@ public final class GeneratedBaselines {
                 }finally{permits.release();Measurements.pipeline("authoritative_pristine_capture",started);}
             },ServerRuntime.pools().codec);
             carrier.abto$baseline(encoded);
+            // Promotion forwards the same future. Once detached, encoding need not
+            // hold the native spatial lease. Backpressure starts at half capacity.
+            if(permits.availablePermits()>=16)return CompletableFuture.completedFuture(null);
             return encoded.thenApply(value->null);
         }catch(RejectedExecutionException error){
             permits.release();Measurements.pipeline("native_capture_executor_rejected",started);

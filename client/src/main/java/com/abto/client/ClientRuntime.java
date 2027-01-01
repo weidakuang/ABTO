@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 
 public final class ClientRuntime {
+    static final boolean PREFER_FULL=Boolean.getBoolean("abto.preferFullChunks");
     private static volatile Session session;
     private static volatile boolean stopping;
     private static final java.util.concurrent.atomic.LongAdder shutdownRecords=new java.util.concurrent.atomic.LongAdder();
@@ -115,13 +116,18 @@ public final class ClientRuntime {
         final java.util.concurrent.atomic.AtomicBoolean closeOnce=new java.util.concurrent.atomic.AtomicBoolean();
         final Map<Long,Candidate> candidates=new HashMap<>();final RequestWindow offers=new RequestWindow();final RequestWindow ended=new RequestWindow();
         final Map<Long,Lease> retiring=new HashMap<>();
-        int localPacketDepth;boolean strict;
+        int localPacketDepth;boolean strict,relief;
+        private final ArrivalPolicy arrival=new ArrivalPolicy();
+        net.minecraft.world.level.ChunkPos lastCenter;
         boolean generationReady;long nextDemandAt,demandRefreshAt,demandSequence;String demandDimension="";List<Long> lastDemand=List.of();
         private int[] stationary;private int lastRadius;
         void requestChunks(){
             var mc=Minecraft.getInstance();var level=mc.level;var player=mc.player;
             long now=System.nanoTime();
-            if(!strict||!generationReady||closed||level==null||player==null||now<nextDemandAt)return;
+            if(!strict||!generationReady||closed||level==null||player==null)return;
+            if(now<nextDemandAt&&lastCenter!=null&&lastCenter.getChessboardDistance(player.chunkPosition())<8
+                    &&demandDimension.equals(level.dimension().identifier().toString()))return;
+            lastCenter=player.chunkPosition();
             nextDemandAt=now+TimeUnit.MILLISECONDS.toNanos(200);
             var center=player.chunkPosition();var motion=player.getDeltaMovement();
             int radius=Math.clamp(mc.options.getEffectiveRenderDistance(),2,32);
@@ -148,6 +154,7 @@ public final class ClientRuntime {
             }
             var positions=List.copyOf(missing.subList(0,Math.min(missing.size(),ChunkDemand.MAX_POSITIONS)));
             String dimension=level.dimension().identifier().toString();
+            if(relief&&dimension.equals("minecraft:overworld"))arrival.observe(center.x(),center.z(),radius,now);
             if(generation!=null)generation.prioritize(dimension,positions,center.x(),center.z());
             if(dimension.equals(demandDimension)&&positions.equals(lastDemand)&&now<demandRefreshAt)return;
             demandRefreshAt=now+TimeUnit.SECONDS.toNanos(1);demandDimension=dimension;lastDemand=positions;
@@ -286,12 +293,22 @@ public final class ClientRuntime {
             if(strict&&!compatible)throw new IllegalStateException("ABTO strict generator unavailable/incompatible");
             ClientPrewarm.confirm(trust,challenge);
             if(strict)cache.bind(trust.scope(),config);
-            if(compatible){generation=ClientPrewarm.take(connection,config);if(generation==null)generation=new MemoryGeneration(config.generator(),Minecraft.getInstance(),strict,strict);}
+            relief=strict&&GenerationDescriptor.reliefOverworld(config.generator());
+            boolean full=strict&&PREFER_FULL;
+            if(compatible){
+                generation=ClientPrewarm.take(connection,config);
+                if(!full&&generation==null)generation=new MemoryGeneration(config.generator(),Minecraft.getInstance(),strict,strict);
+            }
             var bound=config;
             config=new Protocol.Config(bound.session(),bound.player(),bound.world(),bound.key(),bound.fingerprint(),"");
             bound.destroy();
-            var hello=Arrays.copyOf(config.fingerprint(),33);hello[32]=(byte)(compatible?3:0);
+            var hello=Arrays.copyOf(config.fingerprint(),33);hello[32]=full?Protocol.VERIFIED_FULL:(byte)(compatible?3:0);
             tls.send(new Frames.Message(Frames.HELLO,0,hello));
+            if(full){
+                tls.send(new Frames.Message(Frames.READY,0,new byte[0]));
+                generationReady=true;requestChunks();
+                return;
+            }
             if(generation!=null)generation.warmUp().whenComplete((v,error)->Minecraft.getInstance().execute(()->{
                 if(closed)return;
                 if(error!=null){if(strict){fail(error);return;}com.mojang.logging.LogUtils.getLogger().warn("ABTO generation warmup failed; retaining native synchronization",error);generation.close();return;}
@@ -302,7 +319,7 @@ public final class ClientRuntime {
         void prove(Candidate candidate,int type){
             byte[] digest=candidate.snapshot.digest();
             byte[] tag=Proof.create(config.key(),candidate.context,digest);
-            if(strict&&type==Frames.PROOF&&candidate.context.revision()<Recovery.REVISION){
+            if(strict&&type==Frames.PROOF){
                 candidate.pendingTag=tag;
                 control(new Frames.Message(Frames.EXPECTED_PROOF,candidate.context.request(),tag));
             }else control(new Frames.Message(type,candidate.context.request(),new Protocol.Attestation(digest,tag).encode()));
@@ -315,6 +332,12 @@ public final class ClientRuntime {
         }
         void generate(Candidate candidate,net.minecraft.client.multiplayer.ClientLevel level){
             var minecraft=Minecraft.getInstance();var context=candidate.context;
+            if(strict&&(PREFER_FULL||relief&&context.dimension().equals("minecraft:overworld")
+                    &&arrival.take(context.x(),context.z(),System.nanoTime()))){
+                requestFull(candidate);
+                control(new Frames.Message(Frames.GENERATION_RELEASE,context.request(),new byte[0]));
+                return;
+            }
             try{
                 int min=level.getMinSectionY(),sections=level.getSectionsCount();var registries=level.registryAccess();
                 var submission=generation.requestInstallable(context.dimension(),context.x(),context.z());candidate.lease.job=submission.result();candidate.lease.released=submission.released();
@@ -474,7 +497,7 @@ public final class ClientRuntime {
                     report(message.request(),ClientWork.NATIVE_REPLACED);decline(message.request());control(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
                 }
                 int capacity=strict?Protocol.MAX_CANDIDATE_WINDOW:4;
-                if(generation==null||candidates.size()>=capacity||level==null||!context.dimension().equals(level.dimension().identifier().toString())){
+                if((generation==null&&!(strict&&PREFER_FULL))||candidates.size()>=capacity||level==null||!context.dimension().equals(level.dimension().identifier().toString())){
                     report(message.request(),candidates.size()>=capacity?ClientWork.REJECTED_BUSY:ClientWork.REJECTED_CONTEXT);decline(message.request());control(new Frames.Message(Frames.RELEASE,message.request(),new byte[0]));return;
                 }
                 var candidate=new Candidate(context);candidates.put(message.request(),candidate);

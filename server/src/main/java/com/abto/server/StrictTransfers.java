@@ -84,7 +84,7 @@ public final class StrictTransfers {
                 advance(s,p,0);
                 s.send(new Frames.Message(Frames.REGENERATE,p.id,p.context.challenge()));
                 Measurements.pipeline("cache_stale",p.offeredAt);
-                if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
+                if(p.deferredBaseline&&!s.verifiedFull){p.deferredBaseline=false;p.rebuildBaseline=true;}
                 return;
             }
             p.baseline=prior;p.cacheBase=true;p.deferredBaseline=false;p.baselineUnavailable=false;
@@ -162,6 +162,16 @@ public final class StrictTransfers {
             .thenComparingInt(v->playerPos.getChessboardDistance((int)v.position,(int)(v.position>>32)))
             .thenComparingInt(v->playerPos.distanceSquared(v.position));
     }
+    private static final boolean REFILL=!Boolean.getBoolean("abto.tickOnlyOffers");
+    private static void refill(ServerRuntime.Session s){
+        if(!REFILL||!s.ready||!s.localGeneration||s.closed||s.demand.isEmpty()
+                ||s.credits.size()>AbtoConfig.options().transferWindow()/2||!s.transfers.available())return;
+        int now=s.player.level().getServer().getTickCount();
+        if(s.replenishedAt==now)return;
+        // One extra admission pass per tick, with the same owner, ticket and work budgets.
+        s.replenishedAt=now;
+        tick(s);
+    }
     static void message(ServerRuntime.Session s,Frames.Message m)throws Exception {
         if(m.type()==Frames.DEMAND){
             if(m.request()!=0)throw new IllegalStateException("demand request id");
@@ -185,6 +195,7 @@ public final class StrictTransfers {
                     throw new IllegalStateException("transfer release before acceptance/cancellation");
                 var started=s.credits.release(m.request());if(started!=null)Measurements.pipeline("worker_reservation_released",started);
                 if(m.type()==Frames.RELEASE)s.transfers.release(m.request());
+                if(started!=null)refill(s);
             }
             else {var event=ClientWork.decode(m.body());
                 var offered=s.offeredById.get(m.request());
@@ -200,12 +211,13 @@ public final class StrictTransfers {
         if(m.type()==Frames.DECLINE)throw new IllegalStateException("strict candidate declined");
         if(m.type()==Frames.EXPECTED_PROOF){
             byte[] tag=m.body();
-            if(tag.length!=32||p.requestedFull||p.preparing||p.matched||p.proof!=null||p.context.revision()>=Recovery.REVISION)
+            if(tag.length!=32||p.requestedFull||p.preparing||p.matched||p.proof!=null||p.context.revision()>Recovery.REVISION)
                 throw new IllegalStateException("unexpected compact proof");
             if(p.pendingTag!=null){
                 if(MessageDigest.isEqual(p.pendingTag,tag))return;
                 throw new IllegalStateException("conflicting compact proof");
             }
+            if(p.deferredBaseline&&s.verifiedFull&&p.context.revision()==0)throw new IllegalStateException("expected full request or cache proof");
             if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
             p.pendingTag=tag;Measurements.journey(p.context,"server_proof_received");compare(s,p);return;
         }
@@ -231,7 +243,10 @@ public final class StrictTransfers {
         }
         if(p.requestedFull||p.preparing||p.matched||cache&&(p.cacheTried||p.context.revision()!=0))throw new IllegalStateException("unexpected proof");
         if(cache){p.cacheTried=true;p.cacheProof=true;}
-        else if(p.deferredBaseline){p.deferredBaseline=false;p.rebuildBaseline=true;}
+        else if(p.deferredBaseline){
+            if(s.verifiedFull)throw new IllegalStateException("expected full request or cache proof");
+            p.deferredBaseline=false;p.rebuildBaseline=true;
+        }
         p.proof=proof.digest();Measurements.journey(p.context,"server_proof_received");compare(s,p);
     }
     static void tick(ServerRuntime.Session s) {
@@ -272,7 +287,7 @@ public final class StrictTransfers {
             // Extra urgency capacity (if available) is never spent on background work.
             // No worker is pinned, no running task is preempted, and spatial locks remain.
             if(!urgent&&s.credits.size()>=AbtoConfig.options().transferWindow())break;
-            p.deferredBaseline=s.cacheHints.contains(p.position);
+            p.deferredBaseline=s.verifiedFull||s.cacheHints.contains(p.position);
             if(!p.deferredBaseline){
                 p.generation=ServerRuntime.tryBaseline(p.level.dimension().identifier().toString(),(int)p.position,(int)(p.position>>32));
                 if(p.generation==null)break;

@@ -13,6 +13,7 @@ public final class AbtoClient {
         com.abto.minecraft.AbtoConfig.load();
         com.abto.minecraft.WorldgenRules.register();
         ClientRuntime.register();
+        GameMonitor.register();
         Thread.ofPlatform().daemon().name("ABTO-address-init").start(()->
             java.util.Objects.requireNonNull(net.minecraft.client.multiplayer.resolver.ServerNameResolver.DEFAULT));
         net.minecraftforge.event.server.ServerAboutToStartEvent.BUS.addListener(e->{

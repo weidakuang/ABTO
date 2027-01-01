@@ -1,0 +1,5 @@
+build,file,sha256,usage
+0.1.4-beta,ABTO-client-0.1.4-beta.jar,27d705cd5943a7c0b07fb1c6f65a02275a2881014537e2b5ba0d1d43fe4f74dd,Delivery client
+0.1.4-beta,ABTO-server-0.1.4-beta.jar,102b847b49357bbdf8f65d95902f3f5dab449604469433522ada1f635da9a10f,Distribution reference only
+0.1.5-dev,ABTO-client-0.1.5-dev.jar,ed283acb10535359915c8f275854f17cfd79bd0e4474f9bddaed685b3564cb15,Delivery client
+0.1.5-dev,ABTO-server-0.1.5-dev.jar,ccc181016811976fd9a183026ae1ca46f0fae8376a13b39839bf6102e993cdc5,Distribution reference only

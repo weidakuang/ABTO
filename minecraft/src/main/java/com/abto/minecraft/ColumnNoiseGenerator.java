@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.levelgen.*;
 
-public final class ColumnNoiseGenerator extends WideNoiseGenerator {
+public class ColumnNoiseGenerator extends WideNoiseGenerator {
     public static final MapCodec<ColumnNoiseGenerator> COLUMN_CODEC=NoiseBasedChunkGenerator.CODEC.xmap(
         generator->new ColumnNoiseGenerator(generator.getBiomeSource(),generator.generatorSettings()),generator->generator);
     public ColumnNoiseGenerator(BiomeSource biomes,Holder<NoiseGeneratorSettings> settings){super(biomes,settings);}
@@ -48,7 +48,7 @@ public final class ColumnNoiseGenerator extends WideNoiseGenerator {
         return biome.is(Biomes.ERODED_BADLANDS)||biome.is(Biomes.BADLANDS)||biome.is(Biomes.WOODED_BADLANDS)
             ||biome.is(Biomes.FROZEN_OCEAN)||biome.is(Biomes.DEEP_FROZEN_OCEAN);
     }
-    private static BlockState surface(Holder<Biome> biome,boolean wet,int y,double noise){
+    static BlockState surface(Holder<Biome> biome,boolean wet,int y,double noise){
         if(biome.is(Biomes.DESERT)||biome.is(Biomes.BEACH)||biome.is(Biomes.SNOWY_BEACH)
             ||biome.is(Biomes.WARM_OCEAN)||biome.is(Biomes.LUKEWARM_OCEAN)||biome.is(Biomes.DEEP_LUKEWARM_OCEAN))return SAND;
         if(wet)return y>55&&noise<0.2?DIRT:GRAVEL;
@@ -103,6 +103,10 @@ public final class ColumnNoiseGenerator extends WideNoiseGenerator {
                 var direct=DIRECT_ROCK&&states.bitsPerEntry()==0&&section.hasOnlyAir()
                     &&section.getBlockState(0,0,0).isAir()?(PaletteWriteAccess<BlockState>)(Object)states:null;
                 int rocks=0;
+                // The section starts empty. Reuse slot 1 only until another material
+                // could change its palette. Visit each voxel once in the original order.
+                long[] words=null;
+                BlockState firstRock=null;
                 var samples=cells.abto$solidSamples();
                 int index=0;
                 for(int dy=15;dy>=0;dy--){
@@ -117,9 +121,21 @@ public final class ColumnNoiseGenerator extends WideNoiseGenerator {
                         else if(fluid.shouldScheduleFluidUpdate()&&!material.getFluidState().isEmpty())
                             chunk.markPosForPostProcessing(point.set(ox+x,y,oz+z));
                         if(direct!=null&&(material==STONE||material==SLATE||material==BED)){
-                            direct.abto$store(dy<<8|z<<4|x,material);
+                            int slot=dy<<8|z<<4|x;
+                            if(words!=null&&material==firstRock){
+                                words[slot>>>4]|=1L<<((slot&15)<<2);
+                            }else{
+                                direct.abto$store(slot,material);
+                                if(rocks==0){
+                                    firstRock=material;
+                                    words=CanonicalSectionEncoding.rockStorage(states,material);
+                                }else words=null;
+                            }
                             rocks++;
-                        }else section.setBlockState(x,dy,z,material,false);
+                        }else{
+                            words=null;
+                            section.setBlockState(x,dy,z,material,false);
+                        }
                         if(remaining>0&&!filled[x*16+z]){
                             world.update(x,y,z,material);
                             if(ocean.update(x,y,z,material)){filled[x*16+z]=true;remaining--;}

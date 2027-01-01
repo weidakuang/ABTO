@@ -27,6 +27,7 @@ public final class TestRegistration {
         functions.register("independent_features_prototype",()->IndependentFeaturesPrototypeTest::run);
         functions.register("native_features_prototype",()->NativeFeaturesPrototypeTest::run);
         functions.register("determinism_audit",()->DeterminismAuditTest::run);
+        functions.register("pristine_digest",()->PristineDigestTest::run);
         functions.register("authority_determinism",()->AuthorityDeterminismTest::run);
         functions.register("pristine_generation",()->PristineGenerationTest::run);
         functions.register("native_baselines",()->NativeBaselineTest::run);

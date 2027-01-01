@@ -1,0 +1,25 @@
+[core]
+All 132 core tests passed without skips.
+The obfuscated core test task passed.
+[distribution]
+Server and client JAR signatures verified with the development identity.
+[external Forge block and world data pack]
+pair-relief server ready / extra mod and pack: True ordered True
+pair-relief registered block confirmed by client
+pair-relief joined / 49 installed / warmup True / identity confirmed
+pair-relief PASS
+pair-mixed server ready / extra mod and pack: True ordered False
+pair-mixed teleport requested
+pair-mixed registered block confirmed by client
+pair-mixed joined / 49 installed / warmup False / identity confirmed
+pair-mixed PASS
+[two local clients]
+DUO stage 0 completed 2
+DUO stage 1 completed 2
+DUO stage 2 completed 2
+DUO_PASS hybrid=768 full=768 simultaneous=true
+[two local clients, separate teleport targets]
+DUO stage 0 completed 2
+DUO stage 1 completed 2
+DUO stage 2 completed 2
+DISPERSED_PASS hybridA=768 hybridB=768 simultaneous=true

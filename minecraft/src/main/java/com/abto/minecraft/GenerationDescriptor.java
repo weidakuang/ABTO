@@ -10,11 +10,18 @@ import net.minecraft.core.registries.BuiltInRegistries;
 public final class GenerationDescriptor {
     private GenerationDescriptor() {}
     public static final String NATIVE="{}";
+    public static boolean reliefOverworld(String descriptor){
+        try{
+            var root=JsonParser.parseString(descriptor).getAsJsonObject();
+            var dim=root.getAsJsonObject("dimensions").getAsJsonObject("minecraft:overworld");
+            return "abto:relief_noise_v6".equals(dim.getAsJsonObject("generator").get("type").getAsString());
+        }catch(RuntimeException unsupported){return false;}
+    }
     public static boolean ordered(String descriptor) {
         try {
             var dimensions=JsonParser.parseString(descriptor).getAsJsonObject().getAsJsonObject("dimensions");
             return dimensions!=null&&dimensions.size()>0&&dimensions.asMap().values().stream().allMatch(v->
-                Set.of("abto:ordered_noise_v1","abto:ordered_noise_v2","abto:ordered_noise_v3","abto:ordered_noise_v4","abto:ordered_noise_v5").contains(v.getAsJsonObject().getAsJsonObject("generator").get("type").getAsString()));
+                Set.of("abto:ordered_noise_v1","abto:ordered_noise_v2","abto:ordered_noise_v3","abto:ordered_noise_v4","abto:ordered_noise_v5","abto:relief_noise_v6").contains(v.getAsJsonObject().getAsJsonObject("generator").get("type").getAsString()));
         }catch(RuntimeException error){return false;}
     }
     public static byte[] fingerprint(String generator) {

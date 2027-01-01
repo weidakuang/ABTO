@@ -36,6 +36,13 @@ public final class Snapshot {
             for(var label:labels)buffer.putInt(label.length).put(label);
             return new Part(buffer.array());
         }
+        static Part restored(int[] values,byte[] suffix) {
+            int bytes=values.length*Integer.BYTES;
+            var buffer=ByteBuffer.allocate(bytes+suffix.length);
+            buffer.asIntBuffer().put(values);
+            buffer.position(bytes).put(suffix);
+            return new Part(buffer.array());
+        }
         public byte[] copy() { return data.clone(); }
     }
 
@@ -109,6 +116,10 @@ public final class Snapshot {
     }
 
     public Set<Integer> keys() { return parts.navigableKeySet(); }
+    ByteBuffer view(int key) {
+        var bytes=parts.get(key);
+        return bytes==null?null:ByteBuffer.wrap(bytes).asReadOnlyBuffer();
+    }
     public byte[] part(int key) { var b = parts.get(key); return b == null ? null : b.clone(); }
     public byte[] encode() {
         byte[] result=new byte[encodedSize];

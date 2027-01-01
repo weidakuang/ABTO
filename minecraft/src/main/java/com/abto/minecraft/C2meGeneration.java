@@ -18,6 +18,7 @@ public final class C2meGeneration {
     private static volatile java.util.function.BiFunction<net.minecraft.server.level.ServerLevel,ChunkAccess,CompletableFuture<Void>> pristineObserver;
     /** Server-only consumer; called before a newly completed pristine stage is published. */
     public static void pristineObserver(java.util.function.BiFunction<net.minecraft.server.level.ServerLevel,ChunkAccess,CompletableFuture<Void>> observer){pristineObserver=observer;}
+    private static final boolean DEFER_LIGHT=!Boolean.getBoolean("abto.nativeCandidateLight");
     private static final Object SHARED_STRUCTURE_STATE=new Object();
     // The mutable pieces observed by Beardifier belong to this ServerLevel.
     // A separate token namespace avoids aliasing a structure scope with chunk (0,0).
@@ -158,7 +159,17 @@ public final class C2meGeneration {
                 int active=count==null?1:count+1;peakFeatures.accumulateAndGet(active,Math::max);return active;
             });
             CompletableFuture<ChunkAccess> result;
-            try{result=task.doWork(context,step,cache,chunk);}
+            try{
+                // Only the unlit, transient predictor can end here. All lower-ranked
+                // neighbors and spatial leases have already been acquired as usual.
+                if(DEFER_LIGHT&&pristine&&context.generator() instanceof ReliefGenerator
+                        &&context.level().getServer() instanceof com.abto.minecraft.generation.MemoryServer memory&&memory.pristineOnly()
+                        &&step==ChunkPyramid.GENERATION_PYRAMID.getStepTo(status)&&task==step.task()
+                        &&chunk instanceof ProtoChunk proto&&!(chunk instanceof ImposterProtoChunk)){
+                    proto.setLightEngine(context.lightEngine());
+                    result=CompletableFuture.completedFuture(chunk);
+                }else result=task.doWork(context,step,cache,chunk);
+            }
             finally{if(naturalFeature)activeFeatures.compute(context.level(),(level,count)->count==1?null:count-1);}
             result.whenComplete((value,error)->Measurements.generationStage(context,step,"native_service",started));
             // Keep the admitted stage/footprint until its optional baseline bytes
