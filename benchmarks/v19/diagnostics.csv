@@ -1,0 +1,14 @@
+order,setup,series,block,server_terrain_read_log_lines,server_sculk_lines,server_other_radius_lines,client_terrain_read_log_lines,client_sculk_lines,client_other_radius_lines,ticks_behind_log_lines
+1,P19-tuned,control,0,27,27,0,27,27,0,0
+2,P18-tuned,control,0,54,54,0,54,54,0,0
+3,P18-default,paired,1,54,54,0,54,54,0,0
+4,P19-tuned,paired,1,27,27,0,27,27,0,0
+5,P19-tuned,paired,2,27,27,0,27,27,0,0
+6,P18-default,paired,2,54,54,0,54,54,0,0
+7,P18-default,paired,3,54,54,0,54,54,0,0
+8,P19-tuned,paired,3,54,54,0,54,54,0,0
+9,P19-tuned,scale,0,27,27,0,81,81,0,1
+10,P18-default,scale,0,54,54,0,81,81,0,1
+11,P19-latency,latency,1,54,54,0,54,54,0,0
+12,P19-latency,latency,2,27,27,0,54,54,0,0
+13,P19-latency,latency,3,54,54,0,54,54,0,0

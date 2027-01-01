@@ -101,9 +101,12 @@ public final class ClientRuntime {
         try {C2meGeneration.start();session=new Session(connection);session.tls.start();}
         catch(Exception e){C2meGeneration.stop();connection.disconnect(Component.literal("ABTO: cannot read the server address or trust record. Check config/abto/trusted-servers."));}
     }
+    static boolean hasConfirmedChunk(EndpointTrust trust,Protocol.Config config,Proof.Context context){
+        return Session.cache.hasHint(trust.scope(),config,context);
+    }
     private static final class Session implements AutoCloseable {
         final Connection connection;final WorkPools pools=new WorkPools("client");final TlsPipe tls;
-        static final VerifiedCache cache=new VerifiedCache(1536,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
+        static final VerifiedCache cache=new VerifiedCache(4096,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
         final EndpointTrust trust;
         final ServiceProof.Challenge challenge;
         final long authDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(30);
@@ -273,12 +276,13 @@ public final class ClientRuntime {
         void configure(Protocol.Config decoded)throws Exception {
             try{config=ClientPrewarm.resolveConfiguration(connection,decoded);}finally{if(config!=decoded)decoded.destroy();}
             strict=GenerationDescriptor.ordered(config.generator());
-            if(!strict&&!Distribution.DEVELOPMENT)throw new IllegalStateException("authorized generation required");
+            boolean nativeDelivery=GenerationDescriptor.NATIVE.equals(config.generator());
+            if(!strict&&!nativeDelivery&&!Distribution.DEVELOPMENT)throw new IllegalStateException("authorized generation required");
             var player=Minecraft.getInstance().player;
             if(player==null||!config.player().equals(player.getUUID()))
                 throw new IllegalStateException("registry/account mismatch");
-            boolean compatible=AbtoConfig.options().localGeneration()&&!config.generator().equals("{}")
-                &&C2meGeneration.compatible()&&MessageDigest.isEqual(config.fingerprint(),GenerationDescriptor.fingerprint(config.generator()));
+            boolean compatible=!nativeDelivery&&AbtoConfig.options().localGeneration()&&C2meGeneration.compatible()
+                &&MessageDigest.isEqual(config.fingerprint(),GenerationDescriptor.fingerprint(config.generator()));
             if(strict&&!compatible)throw new IllegalStateException("ABTO strict generator unavailable/incompatible");
             ClientPrewarm.confirm(trust,challenge);
             if(strict)cache.bind(trust.scope(),config);
@@ -478,7 +482,7 @@ public final class ClientRuntime {
                 report(message.request(),ClientWork.RECEIVED);
                 if(strict){
                     if(context.revision()!=0)throw new IllegalStateException("unexpected offer revision");
-                    var cached=cache.take(context);
+                    var cached=cache.restore(context);
                     if(cached!=null){
                         candidate.snapshot=cached;candidate.cached=true;
                         prove(candidate,Frames.CACHE_PROOF);

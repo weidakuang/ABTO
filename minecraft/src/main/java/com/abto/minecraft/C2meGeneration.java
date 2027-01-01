@@ -8,7 +8,6 @@ import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.chunk.status.*;
-import net.minecraftforge.fml.ModList;
 
 /**
  * C2ME 276cf8d scheduling policy port: position priority + footprint ownership.
@@ -24,7 +23,6 @@ public final class C2meGeneration {
     // A separate token namespace avoids aliasing a structure scope with chunk (0,0).
     private record StructureScope(net.minecraft.server.level.ServerLevel level) {}
     private static volatile RegionExecutor executor;
-    private static volatile boolean compatible;
     private static int users;
     private static final java.util.concurrent.ConcurrentHashMap<net.minecraft.server.MinecraftServer,Integer> inFlight=new java.util.concurrent.ConcurrentHashMap<>();
     public static int inFlight(net.minecraft.server.MinecraftServer server){return inFlight.getOrDefault(server,0);}
@@ -46,7 +44,6 @@ public final class C2meGeneration {
     public static synchronized void start() {
         users++;
         if(executor!=null)return;
-        compatible=ModList.getMods().stream().allMatch(m->Set.of("minecraft","forge","abto").contains(m.getModId()));
         // Frozen baseline copies already have a separate capacity of 32. Keep at
         // most 32 live stage owners while allowing idle CPU slots to run work
         // that does not conflict with an asynchronously encoding snapshot.
@@ -77,8 +74,8 @@ public final class C2meGeneration {
     private static CompletableFuture<ChunkAccess> dispatch(ChunkStatusTask task,WorldGenContext context,ChunkStep step,
                                                           StaticCache2D<GenerationChunkHolder> cache,ChunkAccess chunk,boolean pristine) {
         RegionExecutor pool=executor;
-        if(pool==null||!compatible||!AbtoConfig.options().parallelGeneration()
-            ||!GenerationDescriptor.supported(context.level().getServer()))return observe(task.doWork(context,step,cache,chunk),context,pristine);
+        if(pool==null||!AbtoConfig.options().parallelGeneration()||!(context.generator() instanceof OrderedNoiseGenerator))
+            return observe(task.doWork(context,step,cache,chunk),context,pristine);
         var status=step.targetStatus();
         // 26.2's native loadStructureStarts only calls onStructureStartsAvailable,
         // which enqueues StructureCheck.onStructureLoad on the server owner. It
@@ -100,11 +97,10 @@ public final class C2meGeneration {
         }
         var reads=new HashSet<RegionExecutor.Token>();var writes=new HashSet<RegionExecutor.Token>();
         int radius=step.directDependencies().getRadius();int writeRadius=Math.max(0,step.blockStateWriteRadius());
-        boolean ordered=context.generator() instanceof OrderedNoiseGenerator&&!chunk.isUpgrading();
+        boolean ordered=!chunk.isUpgrading();
         // STRUCTURE_STARTS dependencies at radius 8 are metadata dependencies, not
         // a 17x17 mutable block footprint. Keep shared structure ownership separately.
-        // The opt-in generator has no old/new terrain blending. Unknown generators keep
-        // the conservative footprint. Native status futures still enforce ALL dependencies.
+        // Keep the conservative footprint when upgrading existing terrain.
         if(ordered) {
             if(status==ChunkStatus.STRUCTURE_REFERENCES
                 &&step==ChunkPyramid.GENERATION_PYRAMID.getStepTo(status)&&task==step.task()){
@@ -179,5 +175,5 @@ public final class C2meGeneration {
             return observer==null?CompletableFuture.completedFuture(value):observer.apply(context.level(),value).thenApply(ignored->value);
         });
     }
-    public static boolean compatible(){return compatible;}
+    public static boolean compatible(){return executor!=null;}
 }

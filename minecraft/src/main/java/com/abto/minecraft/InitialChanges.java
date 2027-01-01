@@ -49,17 +49,25 @@ public final class InitialChanges {
         if(!baseline.hasDigest(base))throw new IOException("initial update wrong baseline");
         var l=layout(baseline);var parts=new TreeMap<Integer,byte[]>();
         var metadata=Correction.readMetadata(in,baseline);if(metadata!=null)parts.put(0,metadata);
-        var chunks=new LevelChunkSection[l.count];var touched=new BitSet(l.count);var changedSections=new HashSet<Long>();boolean light=false,biomes=false;
+        var chunks=new LevelChunkSection[l.count];var touched=new BitSet(l.count);var changedSections=new BitSet(l.count);boolean light=false,biomes=false;
         int count=Binary.count(in,l.count+2);
         for(int i=0;i<count;i++) {
-            int type=in.readUnsignedByte();byte[] value=Binary.bytes(in,2*1024*1024);var buf=new FriendlyByteBuf(Unpooled.wrappedBuffer(value));
+            int type=in.readUnsignedByte();byte[] value=Binary.bytes(in,2*1024*1024);
+            if(type==5){
+                if(biomes)throw new IOException("section delta after biome update");
+                SectionPatch.apply(value,l.count,Block.BLOCK_STATE_REGISTRY.size(),baseline,changedSections,parts);
+                continue;
+            }
+            var buf=new FriendlyByteBuf(Unpooled.wrappedBuffer(value));
             try {
                 if(type==1) {
                     // Preflight native allocation sizes and state IDs before invoking its decoder.
                     int start=buf.readerIndex();long position=buf.readLong();int n=buf.readVarInt();var positions=new BitSet(4096);
-                    if(n<1||n>4096||!changedSections.add(position))throw new IOException("invalid/duplicate block update section");
+                    if(n<1||n>4096)throw new IOException("invalid/duplicate block update section");
                     var sectionPos=SectionPos.of(position);int sectionIndex=sectionPos.y()-l.min;
                     if(sectionPos.x()!=l.x||sectionPos.z()!=l.z||sectionIndex<0||sectionIndex>=l.count)throw new IOException("block update outside offered chunk");
+                    if(changedSections.get(sectionIndex))throw new IOException("duplicate section update");
+                    changedSections.set(sectionIndex);
                     if(chunks[sectionIndex]==null)chunks[sectionIndex]=ChunkSnapshots.section(baseline.part(sectionIndex+1),registry);
                     for(int j=0;j<n;j++){long packed=buf.readVarLong();int rel=(int)(packed&4095);long state=packed>>>12;
                         if(state>=Block.BLOCK_STATE_REGISTRY.size()||positions.get(rel))throw new IOException("invalid/duplicate block update");positions.set(rel);}
@@ -83,7 +91,7 @@ public final class InitialChanges {
                     byte[] data=buf.readByteArray(2*1024*1024);var biomeBuf=new FriendlyByteBuf(Unpooled.wrappedBuffer(data));
                     try{var factory=PalettedContainerFactory.create(registry);
                         for(int s=0;s<l.count;s++){
-                            if(chunks[s]==null)chunks[s]=ChunkSnapshots.section(baseline.part(s+1),registry);
+                            if(chunks[s]==null)chunks[s]=ChunkSnapshots.section(parts.containsKey(s+1)?parts.get(s+1):baseline.part(s+1),registry);
                             var values=factory.createForBiomes();values.read(biomeBuf);chunks[s]=new LevelChunkSection(chunks[s].getStates(),values);touched.set(s);
                         }
                         if(biomeBuf.isReadable())throw new IOException("trailing biome data");

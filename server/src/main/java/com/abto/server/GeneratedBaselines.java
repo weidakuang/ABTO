@@ -32,7 +32,7 @@ public final class GeneratedBaselines {
                 try {
                     var packed=copy.packedBaseline();
                     if(packed.length>Snapshot.MAX_BYTES)return null;
-                    var compressed=Compression.compress(packed,1);
+                    var compressed=LocalPacking.pack(packed);
                     // A pathological chunk must not add an unbounded retained artifact.
                     return compressed.length<=256*1024?compressed:null;
                 }finally{permits.release();Measurements.pipeline("authoritative_pristine_capture",started);}
@@ -72,7 +72,7 @@ public final class GeneratedBaselines {
         long started=System.nanoTime();
         return future.thenApplyAsync(bytes->{
             if(bytes==null)return null;
-            try {var snapshot=ChunkSnapshots.unpackBaseline(Compression.decompress(bytes,Snapshot.MAX_BYTES),level.registryAccess());
+            try {var snapshot=ChunkSnapshots.unpackBaseline(LocalPacking.unpack(bytes),level.registryAccess());
                 Measurements.pipeline("authoritative_pristine_reused",started);return snapshot;
             }catch(java.io.IOException e){throw new CompletionException(e);}
         },ServerRuntime.pools().codec);

@@ -200,18 +200,38 @@ public final class ChunkSnapshots {
     }
     /** These containers are private and unpublished throughout construction. */
     static LevelChunkSection section(byte[] bytes,RegistryAccess registries)throws IOException {
-        if(bytes==null)throw new IOException("missing section");var in=Binary.input(bytes);
+        if(bytes==null||bytes.length<4096*4)throw new IOException("short section");
+        var in=Binary.input(bytes);
+        in.skipNBytes(4096*4);
         var factory=PalettedContainerFactory.create(registries);
         var states=factory.createForBlockStates();var biomes=factory.createForBiomes();
-        for(int y=0;y<16;y++)for(int z=0;z<16;z++)for(int x=0;x<16;x++) {
-            int id=in.readInt();var state=Block.BLOCK_STATE_REGISTRY.byId(id);
-            if(id<0||state==null)throw new IOException("unknown block state");
-            states.getAndSetUnchecked(x,y,z,state);
+        var blockIds=java.nio.ByteBuffer.wrap(bytes);
+        var empty=states.get(0,0,0);
+        int last=blockIds.getInt(0);
+        var state=last<0?null:Block.BLOCK_STATE_REGISTRY.byId(last);
+        if(state==null)throw new IOException("unknown block state");
+        if(state!=empty||Arrays.mismatch(bytes,0,4095*4,bytes,4,4096*4)!=-1){
+            for(int i=0;i<4096;i++){
+                int id=blockIds.getInt(i*4);
+                if(id!=last){
+                    state=id<0?null:Block.BLOCK_STATE_REGISTRY.byId(id);
+                    if(state==null)throw new IOException("unknown block state");
+                    last=id;
+                }
+                if(state!=empty)states.getAndSetUnchecked(i&15,i>>>8,(i>>>4)&15,state);
+            }
         }
         var biomeRegistry=registries.lookupOrThrow(Registries.BIOME);
+        String lastName=null;
+        Holder<net.minecraft.world.level.biome.Biome> biome=null;
         for(int y=0;y<4;y++)for(int z=0;z<4;z++)for(int x=0;x<4;x++) {
-            var key=net.minecraft.resources.ResourceKey.create(Registries.BIOME,Identifier.parse(Binary.string(in,256)));
-            biomes.getAndSetUnchecked(x,y,z,biomeRegistry.getOrThrow(key));
+            String name=Binary.string(in,256);
+            if(!name.equals(lastName)){
+                var key=net.minecraft.resources.ResourceKey.create(Registries.BIOME,Identifier.parse(name));
+                biome=biomeRegistry.getOrThrow(key);
+                lastName=name;
+            }
+            biomes.getAndSetUnchecked(x,y,z,biome);
         }
         Binary.end(in);return new LevelChunkSection(states,biomes);
     }

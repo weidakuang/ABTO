@@ -39,7 +39,7 @@ public final class ServerPrewarm {
         if(!ServerRuntime.authorized(server,name)){
             connection.disconnect(Component.translatable("multiplayer.disconnect.not_whitelisted"));return;
         }
-        if(sessions.values().stream().filter(s->!s.closed).count()>=32)return;
+        if(!ServerRuntime.orderedWorld(server)||sessions.values().stream().filter(s->!s.closed).count()>=32)return;
         var s=new Session(server,connection,name.id());var previous=sessions.put(connection,s);if(previous!=null)previous.close();
         s.pipe.start();PrewarmNetwork.start(connection);
     }
@@ -102,7 +102,6 @@ public final class ServerPrewarm {
                 ||!player.equals(listener.getOwner().id())||!ServerRuntime.authorized(server,new NameAndId(listener.getOwner()))){
                 connection.disconnect(Component.translatable("multiplayer.disconnect.not_whitelisted"));close();return;
             }
-            if(!GenerationDescriptor.supported(server))throw new IllegalStateException("unsupported generation");
             String descriptor=com.abto.minecraft.AuthorityDescriptor.of(server);
             config=new Protocol.Config(UUID.randomUUID(),player,ServerRuntime.worldId(),Proof.randomKey(),GenerationDescriptor.fingerprint(descriptor),descriptor);
             ServerRuntime.deliverConfig(pipe,ServiceProof.Phase.PREWARM,challenge,config.encode());

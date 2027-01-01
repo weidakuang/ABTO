@@ -111,10 +111,14 @@ public final class Snapshot {
     public Set<Integer> keys() { return parts.navigableKeySet(); }
     public byte[] part(int key) { var b = parts.get(key); return b == null ? null : b.clone(); }
     public byte[] encode() {
-        var output=ByteBuffer.allocate(encodedSize);
+        byte[] result=new byte[encodedSize];
+        encodeInto(result);
+        return result;
+    }
+    void encodeInto(byte[] bytes) {
+        var output=ByteBuffer.wrap(bytes);
         output.putInt(MAGIC).putInt(parts.size());
         for(var e:parts.entrySet())output.putInt(e.getKey()).putInt(e.getValue().length).put(e.getValue());
-        return output.array();
     }
     public byte[] digest() { return digest.clone(); }
     public int size() { return encodedSize; }

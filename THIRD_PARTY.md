@@ -175,3 +175,7 @@ Apache License 2.0. See [Gradle](https://github.com/gradle/gradle) and the
 The ABTO license adapts [The Shop’s MITNC-1.0 template](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE)
 with a noncommercial grant and a condition requiring downstream preservation.
 Third-party terms continue to apply to third-party material.
+
+## Local cache compression
+
+ABTO calls the Java implementation from `at.yawk.lz4:lz4-java:1.10.1` provided by the Minecraft 26.2 runtime. The standalone core tests declare the same dependency. Neither ABTO mod JAR embeds the library. LZ4 is used for in-memory storage only.

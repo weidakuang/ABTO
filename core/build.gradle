@@ -1,7 +1,23 @@
 plugins { id 'java-library' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
-repositories { mavenCentral() }
-dependencies { testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'; testRuntimeOnly 'org.junit.platform:junit-platform-launcher' }
+repositories {
+    mavenCentral()
+    if (gradle.startParameter.offline) {
+        def gameLibraries = new File(gradle.gradleUserHomeDir, 'caches/minecraftforge/forgegradle/mavenizer/caches/maven/mojang')
+        if (gameLibraries.isDirectory()) {
+            maven {
+                url = uri(gameLibraries)
+                metadataSources { artifact() }
+                content { includeModule 'at.yawk.lz4', 'lz4-java' }
+            }
+        }
+    }
+}
+dependencies {
+    implementation 'at.yawk.lz4:lz4-java:1.10.1'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
 test { useJUnitPlatform() }
 tasks.register('testObfuscated', Test) {
     dependsOn 'testClasses', ':server:obfuscate'

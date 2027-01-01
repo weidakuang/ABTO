@@ -1,0 +1,4 @@
+capture,observations,p18_correction_B,p19_correction_B,p18_light_field_B,p19_light_field_B,p18_light_increment_B,p19_light_increment_B,p18_relative_pct,p19_relative_pct,light_increment_saving_pct,correction_saving_pct
+K,1024,816008,793593,3361520,3361520,701758,699029,85.9989,88.0841,0.3889,2.7469
+F,1024,841508,805738,3362000,3362000,704703,700283,83.7429,86.912,0.6272,4.2507
+Combined,2048,1657516,1599331,6723520,6723520,1406461,1399312,84.8535,87.4936,0.5083,3.5104

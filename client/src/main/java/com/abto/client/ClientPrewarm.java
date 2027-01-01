@@ -138,6 +138,7 @@ public final class ClientPrewarm {
             var context=Prewarm.decode(config,message.body());
             if(!com.google.gson.JsonParser.parseString(config.generator()).getAsJsonObject().getAsJsonObject("dimensions").has(context.dimension()))throw new IllegalStateException("unknown prewarm dimension");
             hint=true;
+            if(ClientRuntime.hasConfirmedChunk(trust,config,context))return;
             // Keep only the bounded native RAM generation context. These chunks never
             // grant installation permission; play independently requests and verifies them.
             // Two same-host controls improved the nearby ring but delayed the first

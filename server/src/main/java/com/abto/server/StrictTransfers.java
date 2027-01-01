@@ -14,7 +14,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class StrictTransfers {
     private static final boolean STAGE_ONLY_PRIORITY=Boolean.getBoolean("abto.diagnosticStageOnlySendPriority");
     static String priorityMode(){return STAGE_ONLY_PRIORITY?"stage-only-diagnostic":"native-ready-neighbors";}
-    static final VerifiedCache cache=new VerifiedCache(1536,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
+    static final VerifiedCache cache=new VerifiedCache(4096,Math.clamp(Integer.getInteger("abto.cacheMiB",64),0,256)*1024L*1024L);
     static final int MAX_POSITIONS=4096, MAX_UPDATES=8192, MAX_UPDATE_BYTES=32*1024*1024;
     static final class Initial {
         final ServerLevel level;final long position,created=System.nanoTime();
@@ -315,7 +315,8 @@ public final class StrictTransfers {
             var chunk=map.getChunkToSend(item.position);
             if(chunk!=null&&chunk.getLevel()==item.level)ready.add(chunk);
         }
-        ready.sort(Comparator.comparingInt(chunk->origin.distanceSquared(chunk.getPos())));
+        ready.sort(Comparator.<LevelChunk>comparingInt(chunk->origin.getChessboardDistance(chunk.getPos().x(),chunk.getPos().z()))
+            .thenComparingInt(chunk->origin.distanceSquared(chunk.getPos())));
         if(ready.size()>limit)ready.subList(limit,ready.size()).clear();
         for(var chunk:ready)pending.remove(chunk.getPos().pack());
         return ready;

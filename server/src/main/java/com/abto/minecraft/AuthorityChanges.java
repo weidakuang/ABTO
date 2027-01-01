@@ -50,6 +50,8 @@ public final class AuthorityChanges {
                 i=(index+1)*4;
             }
             if(count>0){
+                byte[] small=SectionPatch.encode(s,changed,count);
+                if(small!=null){types.add(5);updates.add(small);continue;}
                 long position=SectionPos.asLong(l.x,l.min+s,l.z);
                 int entries=count;
                 types.add(1);

@@ -1,0 +1,11 @@
+-Dabto.generationThreads=6
+-XX:Tier4InvocationThreshold=20000
+-XX:Tier4MinInvocationThreshold=2400
+-XX:Tier4CompileThreshold=60000
+-XX:Tier4BackEdgeThreshold=160000
+-XX:+UseCompactObjectHeaders
+-XX:CICompilerCount=3
+-Dabto.experimentalCandidateCodec=true
+-XX:+UseParallelGC
+-XX:ParallelGCThreads=4
+-XX:MaxGCPauseMillis=25

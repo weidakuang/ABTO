@@ -69,6 +69,14 @@ public final class ServerRuntime {
     }
     public static void generationStopped(){generationStopped.whenComplete((v,e)->C2meGeneration.stop());}
     private ServerRuntime() {}
+    static boolean orderedWorld(MinecraftServer owner) {
+        if(!AbtoConfig.options().localGeneration())return false;
+        // Protocol 19 negotiates a single transfer mode for the entire connection.
+        for(var level:owner.getAllLevels())
+            if(!(level.getChunkSource().getGenerator() instanceof OrderedNoiseGenerator))return false;
+        var dimensions=owner.getWorldGenSettings().dimensions().dimensions();
+        return !dimensions.isEmpty()&&dimensions.values().stream().allMatch(d->d.generator() instanceof OrderedNoiseGenerator);
+    }
     static boolean authorized(MinecraftServer owner,net.minecraft.server.players.NameAndId account){
         if(!Distribution.restricted())return true;
         return owner.usesAuthentication()&&owner.getPlayerList().getWhiteList().isWhiteListed(account);
@@ -82,8 +90,6 @@ public final class ServerRuntime {
         // Native GameTestServer has no listener or player login surface.
         if(current instanceof net.minecraft.gametest.framework.GameTestServer)return;
         try {
-            if(!AbtoConfig.options().localGeneration()||!GenerationDescriptor.supported(current)||!GenerationDescriptor.ordered(com.abto.minecraft.AuthorityDescriptor.of(current)))
-                throw new IllegalStateException("ABTO strict build requires local-generation=true, supported packs, and a NEW world with level-type=abto:ordered_v1 (or abto:ordered_v2 / abto:ordered_v3 / abto:ordered_v4 / abto:ordered_v5); existing worlds are not converted");
             if(!current.usesAuthentication())throw new IllegalStateException("ABTO requires online-mode=true");
             var deployment=ServerIdentity.start(Path.of("config/abto"));
             issuer=deployment.issuer();identity=deployment.context();
@@ -187,7 +193,7 @@ public final class ServerRuntime {
             this(player,connection,tlsIdentity,null);
         }
         Session(ServerPlayer player,Connection connection,SSLContext tlsIdentity,java.util.function.Consumer<Frames.Message> outbound) {
-            this.player=player;this.connection=connection;this.strict=player.level().getChunkSource().getGenerator() instanceof OrderedNoiseGenerator;
+            this.player=player;this.connection=connection;this.strict=orderedWorld(player.level().getServer());
             // An optional urgent admission is additional to ordinary throughput, not
             // an idle reservation taken out of the user's configured normal window.
             int urgent=AbtoConfig.options().generationThreads()<Runtime.getRuntime().availableProcessors()?1:0;
@@ -207,9 +213,8 @@ public final class ServerRuntime {
             if(!authorized(server,new net.minecraft.server.players.NameAndId(player.getGameProfile()))){
                 connection.disconnect(Component.translatable("multiplayer.disconnect.not_whitelisted"));close();return;
             }
-            if(!strict||!AbtoConfig.options().localGeneration()||!GenerationDescriptor.supported(server))
-                throw new IllegalStateException("unsupported server configuration");
-            String descriptor=com.abto.minecraft.AuthorityDescriptor.of(server);
+            String descriptor=strict?com.abto.minecraft.AuthorityDescriptor.of(server):GenerationDescriptor.NATIVE;
+            if(!strict)com.mojang.logging.LogUtils.getLogger().info("ABTO: using native chunk delivery for this connection");
             config=new Protocol.Config(UUID.randomUUID(),player.getUUID(),world,Proof.randomKey(),GenerationDescriptor.fingerprint(descriptor),descriptor);
             ServerPrewarm.playConfiguration(connection,config).whenComplete((bytes,error)->server.execute(()->{
                 if(closed)return;
@@ -234,7 +239,7 @@ public final class ServerRuntime {
             if(m.type()!=Frames.HELLO||m.request()!=0||config==null||hello.length!=33||(hello[32]!=0&&hello[32]!=2&&hello[32]!=3)||!MessageDigest.isEqual(Arrays.copyOf(hello,32),config.fingerprint()))
                 throw new IllegalStateException("ABTO unexpected application state/registry mismatch");
             if(strict&&hello[32]!=3)throw new IllegalStateException("strict generation capability required");
-            modernClient=hello[32]==3;generationEligible=(hello[32]==2||modernClient)&&!config.generator().equals("{}");ready=true;
+            modernClient=hello[32]==3;generationEligible=(hello[32]==2||modernClient)&&!config.generator().equals(GenerationDescriptor.NATIVE);ready=true;
         }
         void fail(Throwable error) {
             com.mojang.logging.LogUtils.getLogger().error("ABTO server session failed",error);

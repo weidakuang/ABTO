@@ -4,17 +4,12 @@ import com.abto.core.Snapshot;
 import com.google.gson.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraftforge.fml.ModList;
 
 public final class GenerationDescriptor {
     private GenerationDescriptor() {}
-    public static boolean supported(MinecraftServer server) {
-        return ModList.getMods().stream().allMatch(m->Set.of("minecraft","forge","abto").contains(m.getModId()))
-            && server.getPackRepository().getSelectedIds().stream().allMatch(id->Set.of("vanilla","mod:forge","mod:abto").contains(id));
-    }
+    public static final String NATIVE="{}";
     public static boolean ordered(String descriptor) {
         try {
             var dimensions=JsonParser.parseString(descriptor).getAsJsonObject().getAsJsonObject("dimensions");

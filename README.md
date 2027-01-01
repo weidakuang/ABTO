@@ -1,22 +1,42 @@
 # ABTO
 
-ABTO is a Minecraft Forge mod that reduces the network traffic needed to load chunks. The client and dedicated server generate the initial terrain independently. The server compares the result, sends authoritative changes such as lighting and player edits, and decides whether the client can install the chunk.
+ABTO reduces chunk traffic in Minecraft Java multiplayer. With the V5 preset, the client and dedicated server generate terrain in parallel. The server checks the result, sends corrections for lighting and player edits, and authorizes each chunk. Returning players can reuse verified chunks while both processes retain them in memory.
 
-**[Download 0.1.3 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.3-beta)** · Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 18
+**[ABTO 0.1.4 Beta](https://github.com/weidakuang/ABTO/releases/tag/v0.1.4-beta)** · Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 19
 
-[Setup and upgrades](docs/setup.md) · [Release notes](docs/releases/v0.1.3-beta.md) · [Vanilla, Forge, C2ME and ABTO](benchmarks/four-way/README.md) · [Benchmark archive](benchmarks/README.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Installation](docs/setup.md) · [Compatibility](docs/mod-compatibility.md) · [Release notes](docs/releases/v0.1.4-beta.md) · [Benchmarks](benchmarks/README.md) · [Security](SECURITY.md) · [License](LICENSE)
 
-## Install 0.1.3 Beta
+## Install 0.1.4 Beta
 
-1. Back up your world and server identity. Remove old ABTO JARs from both ends. Protocol 18 requires a matching client and server.
-2. **Players** install [ABTO-client-0.1.3-beta.jar](https://github.com/weidakuang/ABTO/releases/download/v0.1.3-beta/ABTO-client-0.1.3-beta.jar) in the Forge instance's `mods/` folder.
-3. **Hosts** install [ABTO-server-0.1.3-beta.jar](https://github.com/weidakuang/ABTO/releases/download/v0.1.3-beta/ABTO-server-0.1.3-beta.jar) in the dedicated server's `mods/` folder. Start a fresh `abto:ordered_v5` world using online authentication and an allowlist. Use a full JDK 25. Follow the [migration steps](docs/setup.md#existing-012-deployments) for a 0.1.2 server.
+1. Back up the world and `config/abto/`, then stop both endpoints. Replace earlier ABTO JARs together, including development builds.
+2. **Players** put the [client JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.4-beta/ABTO-client-0.1.4-beta.jar) in the Forge instance's `mods/` folder.
+3. **Hosts** put the [server JAR](https://github.com/weidakuang/ABTO/releases/download/v0.1.4-beta/ABTO-server-0.1.4-beta.jar) in the dedicated server's `mods/` folder. Keep online authentication and the player allowlist enabled. To try dual generation in a new world, set `level-type=abto:ordered_v5` before creating it.
 
-The same signed pair works on independent servers. Each new host generates its identity on first start. The client remembers the public fingerprints on first authorized contact. If either key changes, it blocks the connection and warns the player. Verify any change with the operator. [Prior approval](docs/setup.md#trust-and-key-changes) is available for sensitive deployments. Players and hosts need no Python, manual key generation or custom builds.
+The [combined ZIP](https://github.com/weidakuang/ABTO/releases/download/v0.1.4-beta/ABTO-0.1.4-beta.zip) includes both JARs, instructions and measurement data. Servers create their own identity on first start. Clients remember both fingerprints on first authorized contact and block unexpected key changes. [Verify a new identity](docs/setup.md#trust-and-key-changes) with the operator before replacing a trust record.
 
-**V5 shares its seed with authorized clients.** Use a backed-up test world. Signatures and obfuscation cannot guarantee seed secrecy or prevent compatible implementations or reverse engineering.
+**Other Forge mods and data packs can load by default.** If any configured or loaded dimension uses another generator at login, protocol 19 uses Minecraft's normal chunk delivery for the entire connection. Both ABTO JARs and account checks still apply. A mod that changes V5 itself can affect agreement. Read the [compatibility guide](docs/mod-compatibility.md) before changing world generation.
 
-## Vanilla, Forge, C2ME and ABTO at 256 target chunks
+**V5 shares its seed with authorized clients.** Back up saves and test on a copy. Signing and obfuscation cannot guarantee seed secrecy or prevent compatible server implementations.
+
+## What changed in 0.1.4
+
+Protocol 19 compresses verified snapshots in memory, encodes changed block states with a small per-section palette, and prioritizes nearby chunks after large jumps. The largest measured improvement came on **same-location reconnects**. First arrival after a distant teleport took longer.
+
+| 1,024 target chunks per phase | 0.1.3 traffic | 0.1.4 traffic | First chunk (s) | All targets (s) | Combined CPU (s) |
+|---|---:|---:|---:|---:|---:|
+| First connection | 1,402,529 B | 1,380,858 B | 3.599 → 3.452 | 12.765 → 10.847 | 121.418 → 106.980 |
+| Distant teleport | 1,130,823 B | 1,083,626 B | 2.409 → 2.777 | 12.249 → 12.160 | 91.116 → 82.539 |
+| Same-location reconnect | 1,121,590 B | 388,712 B | 2.148 → 1.547 | 13.348 → 4.586 | 69.771 → 16.634 |
+
+The table compares default 0.1.3 with an instrumented 0.1.4 development build using the throughput settings. Each column shows the median of three trials on an i5-14600KF server and an Apple M4 client. The tests used one spectator and two V5 areas. The compatibility change came later. The figures include JVM tuning and exclude sustained flight and third-party terrain.
+
+Across the three phases, bidirectional game traffic fell **21.67%**, elapsed time fell **28.50%** and combined CPU time fell **27.29%**. Excluding the reconnect, elapsed time fell 8.00%. In one matched-settings control the two new areas took 8.32% longer. The optional [latency client settings](docs/setup.md#optional-two-host-experiments) reduced the longest first-join frame in a separate follow-up.
+
+**Lighting remains expensive.** In two replays of the same 1,024 positions, including light accounted for about 87.5% of protocol 19 initial correction bytes. The lighting cost estimate fell only 0.51%. The estimate excludes other network traffic and later light updates.
+
+[Full results](benchmarks/v19/README.md) · [Methods and limitations](benchmarks/v19/METHOD.md) · [Lighting analysis](benchmarks/v19/lighting/README.md) · [Release checks](benchmarks/v19/RELEASE-CHECKS.md) · [Download PDF](https://github.com/weidakuang/ABTO/releases/download/v0.1.4-beta/ABTO-0.1.4-beta-traffic.pdf)
+
+## Historical comparison with Vanilla, Forge and C2ME (0.1.3 Beta)
 
 **ABTO used the least game traffic. C2ME installed all 256 targets first in every trial.** On a fresh join, ABTO used 70.84% less traffic than the vanilla server and 75.87% less than C2ME. ABTO finished 19.35% sooner than Vanilla and took 44.78% longer than C2ME. Its client used 4.70 times the CPU time of the client on Vanilla.
 
@@ -33,7 +53,7 @@ These are medians over four worlds per server, one spectator per world, on an In
 
 [Four-way results and chart](benchmarks/four-way/README.md) · [Timings, traffic, CPU and frame times](benchmarks/four-way/TABLES.md) · [Method](benchmarks/four-way/METHOD.md) · [48 measurements](benchmarks/four-way/measured.csv) · [75 earlier runs](benchmarks/four-way/HISTORY.md)
 
-## Optional profile F at 1,024 target chunks
+## Historical profile F at 1,024 target chunks (0.1.3 Beta)
 
 The optional F profile transferred **1,423,514 bytes** for 1,024 new target chunks. That is 5.54% less traffic than 0.1.2 and 78.83% less than C2ME. Most of the improvement against 0.1.2 came from smaller uploads.
 
@@ -57,7 +77,7 @@ F used less server CPU time than both controls. It still took 30.27% longer to i
 
 The normal exchange avoids repeating a digest the server can determine independently. Authentication remains mandatory. If the server needs the digest, it asks for the details. When generation disagrees or a correction fails, the server can send one complete snapshot. The client verifies it and obtains authorization before installation. A second disagreement or a failed identity check can disconnect the player.
 
-The separate profile F audit found no differences at 1,024 initial and 1,024 final snapshot comparisons over the same 1,024 coordinates. A local test injected four failures over a first visit and a reconnect. All four recovered. [Test scope and limitations](benchmarks/v18/RELEASE-CHECKS.md)
+The 0.1.3 profile F audit found no differences at 1,024 initial and 1,024 final snapshot comparisons over the same 1,024 coordinates. A local test injected four failures over a first visit and a reconnect. All four recovered. [Test scope and limitations](benchmarks/v18/RELEASE-CHECKS.md)
 
 ## Returning to a chunk
 
@@ -107,7 +127,7 @@ The historical comparison below covers protocols 14 and 15. Its protocol 15 figu
 
 ABTO reduced downloads and server CPU time. Protocol 15 increased upload from 4,295 to 285,331 bytes and took 22.07% longer to install all target chunks. C2ME used six global workers and ABTO capped server generation at four. With C2ME configured for four workers, total install time differed by only 0.27%. C2ME’s native math library was unavailable on this Mac. V5 uses different decoration rules. These single-machine diagnostic runs do not establish x64 results. [Conditions, four-worker runs and verification](benchmarks/c2me/README.md)
 
-## Forge baseline on a dedicated x64 server and an M4 client
+## Earlier Forge baseline on a dedicated x64 server and an M4 client
 
 The tables below describe the earlier `0.1.60-dev` diagnostic build on two machines. The original control used Forge without ABTO. The [later four-way comparison](benchmarks/four-way/README.md) measures the unmodified Mojang server separately.
 
@@ -125,11 +145,11 @@ In one session, we compared the same **1,024 distinct chunks** at generation and
 
 ## Before hosting
 
-- **Authorized clients receive the world seed.** Encryption protects data in transit. Players control the receiving device. Choose a different mode if the seed must stay secret.
+- **V5 shares the world seed with authorized clients.** Encryption protects data in transit. Players control the receiving device. Choose a different mode if the seed must stay secret.
 - **Clients can be inspected.** Signatures authenticate an identity. Obfuscation cannot prevent manual or AI-assisted analysis, modification or compatible server implementations. The release excludes private keys.
 - **Use a new test world.** V5 decoration differs from vanilla. Back up your save before testing. [Security and trust boundaries](SECURITY.md)
 
-## How the work is shared
+## How the work is shared in V5
 
 - **Network traffic.** Both sides compare the generated baseline. The server supplies authoritative changes and never writes client terrain back to the world.
 - **Repeated work.** The server reuses frozen snapshots from ordinary generation. Neighboring jobs share completed decoration dependencies. The encoder reuses immutable section data.
@@ -141,6 +161,8 @@ The [setup guide](docs/setup.md) covers installation, backups, key changes and b
 
 ```sh
 ./gradlew verify dist :core:testObfuscated
+python3 -B benchmarks/v19/verify.py
+python3 -B benchmarks/v19/lighting/verify.py
 python3 -B benchmarks/four-way/verify.py
 python3 -B benchmarks/four-way/report.py
 python3 -B benchmarks/four-way/archive.py

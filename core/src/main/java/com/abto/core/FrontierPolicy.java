@@ -12,6 +12,9 @@ public final class FrontierPolicy {
         if(max<10||max>32)throw new IllegalArgumentException("view distance");
         this.max=max;counts=new int[max+3];progress=now;
     }
+    public static boolean disjoint(int x,int z,int nextX,int nextZ,int view){
+        return view>=10 && view<=32 && Math.max(Math.abs((long)x-nextX),Math.abs((long)z-nextZ))>2L*(view+1);
+    }
     public int radius(){return radius;}
     public boolean restore(int view,int players,boolean stationary,long now){
         return view!=max||players!=1||!stationary||now-progress>=TIMEOUT;

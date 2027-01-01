@@ -8,6 +8,8 @@ import net.minecraft.world.level.ChunkPos;
 
 final class Frontier {
     private static Frontier active;
+    private static java.lang.ref.WeakReference<ServerRuntime.Session> tracked;
+    private static ChunkPos lastCenter;
     private final ServerRuntime.Session session;
     private final ServerLevel level;
     private final ChunkPos origin;
@@ -33,7 +35,28 @@ final class Frontier {
         var a=active;active=null;
         a.apply(a.level.getServer().getPlayerList().getViewDistance());
     }
+    private static void trackRelocation(){
+        var participants=ServerRuntime.sessions();
+        if(participants.size()!=1){
+            tracked=null;lastCenter=null;
+            return;
+        }
+        var s=participants.iterator().next();
+        if(!s.strict||!s.ready||s.closed||!s.localGeneration){
+            tracked=null;lastCenter=null;
+            return;
+        }
+        var center=s.player.chunkPosition();
+        if(tracked==null||tracked.get()!=s){
+            tracked=new java.lang.ref.WeakReference<>(s);
+        }else if(lastCenter!=null && FrontierPolicy.disjoint(lastCenter.x(),lastCenter.z(),center.x(),center.z(),
+                s.player.level().getServer().getPlayerList().getViewDistance())){
+            start(s);
+        }
+        lastCenter=center;
+    }
     static void tick(){
+        trackRelocation();
         var a=active;
         if(a==null)return;
         var s=a.session;var players=a.level.getServer().getPlayerList();
@@ -41,7 +64,7 @@ final class Frontier {
         boolean stationary=!s.closed&&s.connection.isConnected()&&s.player.level()==a.level
                 &&s.player.chunkPosition().equals(a.origin)&&s.player.requestedViewDistance()>=10;
         if(a.plan.restore(players.getViewDistance(),players.getPlayerCount(),stationary,now)){restore();return;}
-        if(!s.localGeneration||!s.ready||s.demand.isEmpty()||!a.plan.begin(s.initials.size(),now))return;
+        if(!s.localGeneration||!s.ready||s.demand.isEmpty()||!s.player.getChunkTrackingView().contains(a.origin)||!a.plan.begin(s.initials.size(),now))return;
         for(var p:s.initials.values())a.plan.record(a.origin.getChessboardDistance((int)p.position,(int)(p.position>>32)));
         int before=a.plan.radius(),desired=a.plan.advance();
         if(desired>=a.max)restore();
