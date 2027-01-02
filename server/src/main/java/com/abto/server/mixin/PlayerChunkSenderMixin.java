@@ -31,6 +31,10 @@ public abstract class PlayerChunkSenderMixin {
         com.abto.minecraft.Measurements.sendQueue(pendingChunks.size(),desiredChunksPerTick,unacknowledgedBatches);
         if(!ServerRuntime.maySend(player))ci.cancel();
     }
+    @Inject(method="sendNextChunks",at=@At("RETURN"))
+    private void abto$finishAcceptances(ServerPlayer player,CallbackInfo ci){
+        com.abto.server.StrictTransfers.finishBatch(player);
+    }
     @Inject(method="collectChunksToSend",at=@At("HEAD"),cancellable=true)
     private void abto$verified(ChunkMap map,ChunkPos pos,org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<List<LevelChunk>> cir){
         if(abto$player==null||!com.abto.server.StrictTransfers.enabled(abto$player))return;

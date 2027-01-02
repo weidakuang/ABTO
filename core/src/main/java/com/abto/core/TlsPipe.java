@@ -10,6 +10,9 @@ import java.util.function.Consumer;
 /** Ordered TLS 1.3 over reliable Forge payloads. This class never accesses a game world. */
 public final class TlsPipe implements AutoCloseable {
     public static final int MAX_RECORD_FRAGMENT = 24 * 1024;
+    private static final String BASE="abto/1", PACKED="abto/1-full4";
+    private final boolean offerPacked;
+    private volatile boolean packed;
     private final SSLEngine engine;
     private final Executor delegatedExecutor;
     private final Consumer<byte[]> sendRecord;
@@ -25,13 +28,21 @@ public final class TlsPipe implements AutoCloseable {
 
     public TlsPipe(SSLContext context, boolean client, Executor delegatedExecutor, Consumer<byte[]> sendRecord,
                    Consumer<Frames.Message> messages, Runnable opened, Consumer<Throwable> failure) {
+        this(context,client,delegatedExecutor,sendRecord,messages,opened,failure,false);
+    }
+    public TlsPipe(SSLContext context, boolean client, Executor delegatedExecutor, Consumer<byte[]> sendRecord,
+                   Consumer<Frames.Message> messages, Runnable opened, Consumer<Throwable> failure, boolean offerPacked) {
+        this.offerPacked=offerPacked;
         engine = context.createSSLEngine(); engine.setUseClientMode(client);
         engine.setEnabledProtocols(new String[]{"TLSv1.3"});
-        var parameters = engine.getSSLParameters(); parameters.setApplicationProtocols(new String[]{"abto/1"}); engine.setSSLParameters(parameters);
+        var parameters = engine.getSSLParameters();
+        parameters.setApplicationProtocols(offerPacked?new String[]{PACKED,BASE}:new String[]{BASE});
+        engine.setSSLParameters(parameters);
         this.delegatedExecutor = delegatedExecutor; this.sendRecord = sendRecord; this.opened = opened; this.failure = failure;
         // Uploads are proofs or a bounded manifest of SHA-256 hashes, never chunk contents.
         frames = new Frames(messages,client?Frames.MAX_FRAME:9+Baseline.MAX_BYTES+32);
     }
+    public boolean compactRecovery(){return packed;}
     public synchronized void start() {
         if (started || closed) return;
         try { started = true; engine.beginHandshake(); pump(); } catch (Throwable error) { fail(error); }
@@ -88,7 +99,11 @@ public final class TlsPipe implements AutoCloseable {
                 return;
             }
             if (!ready && status == SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING) {
-                if (!"TLSv1.3".equals(engine.getSession().getProtocol()) || !"abto/1".equals(engine.getApplicationProtocol())) throw new IOException("TLS negotiation mismatch");
+                String selected=engine.getApplicationProtocol();
+                boolean compact=offerPacked&&PACKED.equals(selected);
+                if (!"TLSv1.3".equals(engine.getSession().getProtocol()) || !(BASE.equals(selected)||compact))
+                    throw new IOException("TLS negotiation mismatch");
+                packed=compact;
                 ready = true; opened.run();
             }
             boolean progress = false;

@@ -21,7 +21,34 @@ import net.minecraft.world.level.block.Blocks;
 public final class StrictTransferTest {
     private static final int X=Boolean.getBoolean("abto.auditSpawn")?-2:8,Z=Boolean.getBoolean("abto.auditSpawn")?0:-8;
     public static volatile Snapshot captured;
+    private static void checkSectionRoundTrip(net.minecraft.core.RegistryAccess registries) {
+        var factory=net.minecraft.world.level.chunk.PalettedContainerFactory.create(registries);
+        var strategy=factory.blockStatesStrategy();
+        var air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var stone=net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var water=net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
+        for(var initial:java.util.List.of(air,stone,water)){
+            var states=new net.minecraft.world.level.chunk.PalettedContainer<>(initial,strategy);
+            for(int mixed=0;mixed<2;mixed++){
+                if(mixed!=0)states.getAndSet(13,1,11,initial==air?stone:air);
+                var packed=states.pack(strategy);
+                if(mixed==0 && (packed.bitsPerEntry()!=0||!packed.paletteEntries().equals(java.util.List.of(initial))))
+                    throw new AssertionError("unexpected single-value section");
+                var decoded=net.minecraft.world.level.chunk.PalettedContainer.unpack(strategy,packed).getOrThrow();
+                var codec=factory.blockStatesContainerCodec();
+                var ops=net.minecraft.nbt.NbtOps.INSTANCE;
+                var nbt=codec.encodeStart(ops,states).getOrThrow();
+                var restored=codec.parse(ops,nbt).getOrThrow();
+                for(int i=0;i<4096;i++){
+                    int x=i&15,y=i>>8,z=(i>>4)&15;
+                    if(states.get(x,y,z)!=decoded.get(x,y,z)||states.get(x,y,z)!=restored.get(x,y,z))
+                        throw new AssertionError("section round trip at "+i);
+                }
+            }
+        }
+    }
     public static void run(GameTestHelper test) {
+        checkSectionRoundTrip(test.getLevel().registryAccess());
         var level=test.getLevel();var owner=level.getServer();var pos=new ChunkPos(X,Z);
         var hold=new TicketType(TicketType.NO_TIMEOUT,TicketType.FLAG_LOADING);
         for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)level.getChunkSource().addTicket(new Ticket(hold,32),new ChunkPos(X+dx,Z+dz));

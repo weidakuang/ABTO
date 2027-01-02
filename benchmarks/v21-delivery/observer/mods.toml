@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[65,66)"
+license="MIT"
+[[mods]]
+modId="abtotiming"
+version="1.0.0"
+displayName="Timing observer"
+description='''Local integration test.'''

@@ -117,6 +117,7 @@ public final class ClientRuntime {
         final Map<Long,Candidate> candidates=new HashMap<>();final RequestWindow offers=new RequestWindow();final RequestWindow ended=new RequestWindow();
         final Map<Long,Lease> retiring=new HashMap<>();
         int localPacketDepth;boolean strict,relief;
+        private final FlightWindow flight=new FlightWindow();
         private final ArrivalPolicy arrival=new ArrivalPolicy();
         net.minecraft.world.level.ChunkPos lastCenter;
         boolean generationReady;long nextDemandAt,demandRefreshAt,demandSequence;String demandDimension="";List<Long> lastDemand=List.of();
@@ -132,7 +133,7 @@ public final class ClientRuntime {
             var center=player.chunkPosition();var motion=player.getDeltaMovement();
             int radius=Math.clamp(mc.options.getEffectiveRenderDistance(),2,32);
             var missing=new ArrayList<Long>(ChunkDemand.MAX_POSITIONS);
-            if(Math.abs(motion.x)+Math.abs(motion.z)<.01){
+            if(flight.observe(center.x(),center.z(),now)||Math.abs(motion.x)+Math.abs(motion.z)<.01){
                 if(stationary==null||radius!=lastRadius){
                     stationary=ChunkDemand.stationaryOrder(radius);lastRadius=radius;
                 }
@@ -270,7 +271,7 @@ public final class ClientRuntime {
                 if(!(listener instanceof net.minecraft.network.protocol.game.ClientGamePacketListener game))throw new IllegalStateException("TLS outside play state");
                 // 26.2 uses a dedicated packet queue. Minecraft.execute would allow vanilla updates to overtake ACCEPT.
                 Minecraft.getInstance().packetProcessor().scheduleIfPossible(game,new Inbound(this,m));
-            },this::authorize,this::fail);
+            },this::authorize,this::fail,!Boolean.getBoolean("abto.legacyFullChunks"));
         }
         void message(Frames.Message message)throws Exception {
             if(config!=null){chunkMessage(message);return;}
@@ -375,13 +376,14 @@ public final class ClientRuntime {
         }
         void recover(Frames.Message message,Candidate previous,net.minecraft.client.multiplayer.ClientLevel level)throws Exception{
             byte[] wire=message.body();
-            var context=Recovery.context(config,message.request(),previous.context,wire);
+            boolean compact=tls.compactRecovery();
+            var context=Recovery.context(config,message.request(),previous.context,wire,compact);
             var candidate=new Candidate(context,previous.lease);
             candidates.put(message.request(),candidate);
             var registry=level.registryAccess();int min=level.getMinSectionY(),sections=level.getSectionsCount();
             CompletableFuture.supplyAsync(()->{
                 try{
-                    Snapshot snapshot=Recovery.decode(wire);
+                    Snapshot snapshot=Recovery.decode(wire,compact);
                     candidate.packet=ChunkSnapshots.packet(snapshot,registry,context.x(),context.z(),min,sections);
                     return snapshot;
                 }catch(Exception e){throw new CompletionException(e);}

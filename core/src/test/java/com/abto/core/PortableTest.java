@@ -113,6 +113,10 @@ class PortableTest {
             assertThrows(IOException.class,()->Recovery.context(config,9,next,body));
             assertThrows(IOException.class,()->Recovery.decode(Arrays.copyOf(body,body.length+1)));
             assertThrows(IOException.class,()->Recovery.decode(Arrays.copyOf(body,body.length-1)));
+            body[32]=4;
+            assertThrows(IOException.class,()->Recovery.context(config,9,old,body));
+            assertArrayEquals(next.encode(),Recovery.context(config,9,old,body,true).encode());
+            assertThrows(IOException.class,()->Recovery.context(config,9,next,body,true));
             body[32]=2;assertThrows(IOException.class,()->Recovery.decode(body));
         }
         var bomb=Compression.compress(new byte[Snapshot.MAX_BYTES+1]);

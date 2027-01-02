@@ -2,7 +2,7 @@
 
 ## Independent servers
 
-The signed 0.2.0 client can join multiple servers. Application signing authenticates the distribution. Each server has a separate TLS key and an Ed25519 service key. The dedicated server still requires online accounts and checks its allowlist before disclosing generation settings. A compatible server can create a new identity.
+The signed 0.2.1 client can join multiple servers. Application signing authenticates the distribution. Each server has a separate TLS key and an Ed25519 service key. The dedicated server still requires online accounts and checks its allowlist before disclosing generation settings. A compatible server can create a new identity.
 
 The client associates the address and port entered by the player with two public-key fingerprints. It validates the TLS leaf certificate's lifetime and the service signature over a fresh, phase-specific configuration challenge. The client saves the identity after checking the player and generator configuration. A changed key blocks the connection. A damaged record fails closed. Deleting the record makes that address unknown again.
 

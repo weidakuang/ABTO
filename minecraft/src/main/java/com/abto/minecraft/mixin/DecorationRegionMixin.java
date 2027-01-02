@@ -1,6 +1,9 @@
 package com.abto.minecraft.mixin;
 
 import com.abto.minecraft.TiledNoiseGenerator;
+import com.abto.minecraft.generation.MemoryServer;
+import net.minecraft.world.level.ChunkPos;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -16,6 +19,13 @@ public abstract class DecorationRegionMixin implements WorldGenLevel {
     @Shadow @Final private ServerLevel level;
     @Shadow @Final private ChunkStep generatingStep;
     @Unique private ChunkAccess[] abto$neighbors;
+
+    @Inject(method="isOldChunkAround",at=@At("HEAD"),cancellable=true)
+    private void abto$noLegacyRegions(ChunkPos pos, int radius, CallbackInfoReturnable<Boolean> ci) {
+        // Only the private predictor is born empty. Saved worlds still need blending.
+        if (MemoryServer.freshRelief(level)) ci.setReturnValue(false);
+        else if (!(level.getServer() instanceof MemoryServer)) com.abto.minecraft.EmptyRegionProbe.enable(level);
+    }
 
     @Override public Holder<Biome> getNoiseBiome(int x,int y,int z){
         var neighbors=abto$neighbors;

@@ -1,0 +1,2 @@
+trial,phase1_s,phase2_s,phase3_s,total_s,cpu_s,rss_mib,tick_samples,gaps_over_100ms,gaps_over_250ms,empty,native_scan,captures,max_gc_ms,max_old_park_ms,tick_p95_ms,tick_max_ms
+populated,2.473,2.047,2.303,6.823,32.54,2743,158,4,3,11,1,1331,48.050,0.000,70,2091

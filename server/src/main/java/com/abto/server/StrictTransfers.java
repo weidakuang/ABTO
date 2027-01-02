@@ -144,7 +144,7 @@ public final class StrictTransfers {
         var frozen=p.authority;p.target=frozen.digest();
         advance(s,p,Recovery.REVISION);
         var context=p.context;
-        CompletableFuture.supplyAsync(()->Recovery.encode(context,frozen),ServerRuntime.pools().codec).whenComplete((wire,error)->{
+        CompletableFuture.supplyAsync(()->Recovery.encode(context,frozen,s.tls.compactRecovery()),ServerRuntime.pools().codec).whenComplete((wire,error)->{
             var owner=ServerRuntime.server();if(owner==null)return;
             owner.execute(()->{
                 if(s.closed||s.initials.get(p.position)!=p||p.context!=context)return;
@@ -249,6 +249,18 @@ public final class StrictTransfers {
         }
         p.proof=proof.digest();Measurements.journey(p.context,"server_proof_received");compare(s,p);
     }
+    // Bound speculative offers when the authority lags. Dual generation still
+    // gets up to one ordinary window of headroom to overlap server work.
+    private static final class Readiness {
+        private int remaining;
+        Readiness(int pending,int limit){remaining=limit-pending;}
+        boolean admit(Initial item){
+            if(item.level.getChunkSource().chunkMap.getChunkToSend(item.position)!=null)return true;
+            if(remaining<=0)return false;
+            remaining--;
+            return true;
+        }
+    }
     static void tick(ServerRuntime.Session s) {
         for(var p:List.copyOf(s.initials.values())) {
             if(p.level!=s.player.level()||!s.player.getChunkTrackingView().contains(new ChunkPos((int)p.position,(int)(p.position>>32)))){remove(s,p,true);continue;}
@@ -265,6 +277,8 @@ public final class StrictTransfers {
         var playerPos=s.player.chunkPosition();
         if(!s.demandDimension.equals(s.player.level().dimension().identifier().toString()))s.demand.clear();
         long now=System.nanoTime();
+        boolean flying=s.flight.observe(playerPos.x(),playerPos.z(),now)
+            && s.player.level().getChunkSource().getGenerator() instanceof ReliefGenerator;
         if(now>=s.priorityRefreshAt){
             s.priorityRefreshAt=now+TimeUnit.MILLISECONDS.toNanos(200);
             var demanded=s.demand.keySet().stream().filter(position->s.initials.containsKey(position)
@@ -281,7 +295,21 @@ public final class StrictTransfers {
         }
         if(waiting==0||s.demand.isEmpty()||!s.credits.available()||!s.transfers.available())return;
         var batch=new ArrayList<Frames.Message>();
-        for(var p:s.demand.keySet().stream().map(s.initials::get).filter(v->v!=null&&v.id==0).sorted(priority).toList()) {
+        int capacity=Math.min(s.credits.remaining(),s.transfers.remaining());
+        // Do not fill the last transfer slots with work that is already
+        // falling behind the player. Preserve the standard generation budget.
+        int radius=flying && s.player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view
+            ? view.viewDistance() : 0;
+        int ordinary=AbtoConfig.options().transferWindow()-s.credits.size();
+        if(flying)ordinary=Math.min(ordinary,40-s.transfers.size());
+        int limit=s.verifiedFull?4:Math.clamp(AbtoConfig.options().transferWindow(),4,16);
+        var readiness=s.tls.compactRecovery()&&(s.verifiedFull||flying)?new Readiness(authorities,limit):null;
+        var ready=ChunkDemand.admission(s.demand.sequencedKeySet(),s.initials,
+            v->v.id==0 && (!flying || !s.flight.receding((int)v.position,(int)(v.position>>32),radius,now-v.created))
+                && (readiness==null||readiness.admit(v)),
+            v->playerPos.getChessboardDistance((int)v.position,(int)(v.position>>32))<=3,
+            capacity,ordinary);
+        for(var p:ready) {
             if(!s.credits.available()||!s.transfers.available())break;
             boolean urgent=playerPos.getChessboardDistance((int)p.position,(int)(p.position>>32))<=3;
             // Extra urgency capacity (if available) is never spent on background work.
@@ -333,12 +361,17 @@ public final class StrictTransfers {
         ready.sort(Comparator.<LevelChunk>comparingInt(chunk->origin.getChessboardDistance(chunk.getPos().x(),chunk.getPos().z()))
             .thenComparingInt(chunk->origin.distanceSquared(chunk.getPos())));
         if(ready.size()>limit)ready.subList(limit,ready.size()).clear();
+        if(ready.size()>1)session.accepts.begin();
         for(var chunk:ready)pending.remove(chunk.getPos().pack());
         return ready;
     }
     public static boolean ready(ServerPlayer player,LevelChunk chunk) {
         var s=ServerRuntime.session(player);if(s==null||!s.strict)return true;
         var p=s.initials.get(chunk.getPos().pack());return p!=null&&p.level==chunk.getLevel()&&p.matched&&!s.closed;
+    }
+    public static void finishBatch(ServerPlayer player) {
+        var session=ServerRuntime.session(player);
+        if(session!=null&&session.strict)session.accepts.finish();
     }
     static void send(ServerRuntime.Session s,LevelChunk chunk) {
         var p=s.initials.get(chunk.getPos().pack());
@@ -347,6 +380,7 @@ public final class StrictTransfers {
         // native updates until decrypted ACCEPT is processed on the native packet thread.
         if(p.authority!=null){cache.bindAuthority(s.config);cache.remember(p.context,p.authority);}
         Measurements.journey(p.context,"server_accept_sent");s.send(new Frames.Message(Frames.ACCEPT,p.id,p.target));
+        if(!p.updates.isEmpty())s.accepts.flush();
         for(var update:p.updates)s.connection.send(update.packet());
         Measurements.transfer("strict_match",p.offeredAt);remove(s,p,false);
     }
@@ -367,6 +401,9 @@ public final class StrictTransfers {
     }
     public static boolean defer(ServerPlayer player,Packet<?> packet) {
         var s=ServerRuntime.session(player);
+        // A native packet (including the end of a batch or a mod watch event)
+        // must never overtake an acceptance on this connection.
+        if(s!=null&&s.strict&&player.level().getServer().isSameThread())s.accepts.flush();
         if(s!=null&&s.strict&&packet instanceof net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket){s.fail(new IllegalStateException("ABTO strict terrain packet forbidden"));return true;}
         if(s!=null&&s.strict&&packet instanceof net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket biomes&&biomes.chunkBiomeData().size()>1) {
             // A native biome packet may span both installed and initial-wait chunks.

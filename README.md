@@ -1,30 +1,42 @@
-# ABTO 0.2.0
+# ABTO 0.2.1
 
 ABTO reduces the amount of terrain data sent to Minecraft Java players. The client generates nearby terrain while the dedicated server computes the authoritative world. The server verifies each prediction and sends the changes, including edits and lighting. The client installs the result only after verification.
 
 **Minecraft Java 26.2 · Forge 65.1.3 · Java 25 · Protocol 20**
 
-[Client JAR](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-client-0.2.0.jar) · [Server JAR](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-server-0.2.0.jar) · [Combined ZIP](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-0.2.0.zip) · [SHA256SUMS](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/SHA256SUMS) · [Release notes](https://github.com/weidakuang/ABTO/releases/tag/v0.2.0)
+[Client JAR](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-client-0.2.1.jar) · [Server JAR](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-server-0.2.1.jar) · [Combined ZIP](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-0.2.1.zip) · [SHA256SUMS](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/SHA256SUMS) · [Release notes](docs/releases/v0.2.1.md)
 
 ## Get started
 
 1. Stop both ends. Back up the world and `config/abto/`. Remove the previous ABTO JARs. Protocol 19 clients and servers cannot connect to protocol 20.
-2. Install only `ABTO-client-0.2.0.jar` in the player's `mods/` and only `ABTO-server-0.2.0.jar` in the dedicated server's `mods/`.
+2. Install only `ABTO-client-0.2.1.jar` in the player's `mods/` and only `ABTO-server-0.2.1.jar` in the dedicated server's `mods/`.
 3. Use a full JDK 25 on the server. Keep `online-mode=true` and `white-list=true`. Add players with `whitelist add <player>`. The server creates its own identity on first start. Players should verify unexpected key changes with the operator.
 4. To try **Relief V6**, choose a new `level-name` and set `level-type=abto:relief_v6` before creating the world. **Existing Ordered V5 worlds stay on V5.** To start another V5 world, use `abto:ordered_v5`. The same seed gives different terrain in V6.
 
 [Installation, upgrades and trust](docs/setup.md) · [Mods and data packs](docs/mod-compatibility.md) · [Security](SECURITY.md)
 
-## What's new
+## Changes in 0.2.1
 
-- **Hybrid delivery** lets the client request one verified full snapshot for the center of an uncached V6 Overworld view on join or a distant jump. Surrounding chunks still use dual generation. Players can opt into dual-only prediction or prefer full snapshots.
-- **Relief V6** reuses terrain samples and shared decoration work. Only the Overworld uses the new terrain algorithm. The Nether and End keep V5.
-- **Recovery** can send a compact authoritative snapshot for an isolated prediction failure. A fresh proof is required for cached and recovered chunks. Persistent errors can still disconnect a player.
-- **F8** toggles a monitor for game traffic, FPS, process CPU, GPU where supported, resident memory and heap usage.
+- **Fast flight.** On Relief V6, the server reserves capacity for ready chunks while the player moves. The client can skip unnecessary disk probes in its private prediction world. Verification remains mandatory.
+- **Complete recovery.** Compatible peers negotiate a smaller, self-contained full-chunk format. Older protocol 20 peers can still use the previous encoding. A fresh proof is required before installation.
+- **Generation and saving.** The generator avoids redundant tests in overlapping vanilla ore veins. The server can save a uniform block section without expanding all 4,096 cells. Worker defaults stay unchanged.
 
-Read the [delivery modes and JVM guide](docs/v20-fusion.md). The server adapts worker counts to tick load by default. Installing the JARs alone leaves JVM flags unchanged.
+Use **F8** to toggle the client performance monitor. See [flight, recovery and rollback](docs/flight-0.2.1.md) and [hybrid delivery and JVM settings](docs/v20-fusion.md).
 
 ## Benchmarks
+
+[Benchmark PDF](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-0.2.1-benchmarks.pdf) · [Trial CSV](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-0.2.1-trials.csv) · [Offline benchmark kit](https://github.com/weidakuang/ABTO/releases/download/v0.2.1/ABTO-0.2.1-benchmarks.zip)
+
+### What the tests measured
+
+- **Full packets.** In 3,072 paired observations, the average payload fell from 4,090.15 to 3,835.77 bytes (6.22%). This saving applies to full recovery packets. Each ordinary flight in the delivery comparison sent only one such packet.
+- **Flight.** In the final two pairs on one M4, the candidate delivered 97.47 new target chunks/s versus 90.79 for the previous compact development build. Median target wait P95 fell from 904 to 552 ms. Total game traffic rose 2.47% and combined CPU time rose 4.39%. In the earlier three-pair rotation, target wait P95 was roughly flat (+0.57%). The results vary across runs.
+- **Server cadence.** One spectator crossed 8,192 blocks in 68.875 seconds of flight, including stops. The server delivered about 20 ticks/s on average. The slowest 10 seconds averaged 19.4 TPS and the slowest second contained 14 ticks. Two gaps over 100 ms overlapped server garbage collection.
+- **Checks.** All 22 short flights in the delivery study completed without a recorded strict mismatch or failed candidate. Finite tests do not establish correctness for every world, mod set or workload.
+
+[Release checks](benchmarks/v21-release/README.md) · [Delivery results](benchmarks/v21-delivery/README.md) · [Full packets](benchmarks/v21-full/README.md) · [Server TPS](benchmarks/v21-tps/README.md) · [Early comparison with 0.2.0](benchmarks/v21-flight/README.md)
+
+## Previous 0.2.0 measurements
 
 [Benchmark PDF](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-0.2.0-benchmarks.pdf) · [Full comparison with 0.1.4 Beta](benchmarks/v20-release/README.md) · [Method](benchmarks/v20-release/METHOD.md) · [Raw measurements](benchmarks/v20-release/windows.csv) · [Release checks](benchmarks/v20-release/RELEASE-CHECKS.md) · [Download the data and scripts](https://github.com/weidakuang/ABTO/releases/download/v0.2.0/ABTO-0.2.0-benchmarks.zip)
 
@@ -41,7 +53,7 @@ One Apple M4 ran separate client and server processes. Each session covered 768 
 
 **Keeping V5** with both builds on Compact yielded 6.65% higher median throughput. The newer build finished sooner in one of three paired rounds. The sample does not establish a consistent speedup for existing saves.
 
-### Separate comparison with C2ME
+### Historical comparison with C2ME
 
 The [delivery study](benchmarks/v20-fusion/README.md) used the normal JVM collector. On unshaped loopback, V6 hybrid delivered **48.0 targets/s at 1.260 MB** versus **53.9 targets/s at 5.245 MB** for C2ME with standard terrain. Hybrid used 76.0% less loading traffic and took 16.009 s versus 14.242 s. Combined CPU time was higher for hybrid. At 2 Mbps per direction, hybrid delivered 40.9 targets/s. C2ME recorded 11.9 targets/s in a single limited run.
 
@@ -65,6 +77,10 @@ Use JDK 25 to build from source. Python 3 can recompute the benchmark tables fro
 
 ```sh
 ./gradlew verify dist :core:testObfuscated
+python3 -B benchmarks/v21-delivery/verify.py
+python3 -B benchmarks/v21-full/verify.py
+python3 -B benchmarks/v21-flight/verify.py
+python3 -B benchmarks/v21-tps/stats.py
 python3 -B benchmarks/v20-release/verify.py
 python3 -B benchmarks/v20-fusion/verify.py
 ```

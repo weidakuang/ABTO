@@ -16,6 +16,15 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.*;
  */
 public final class VeinRows {
     private static final boolean DIRECT=!Boolean.getBoolean("abto.scalarVeinWrites");
+    private static final float[][] SCALE = new float[65][];
+    static {
+        for (int size = 8; size <= 64; size++) {
+            var scale = SCALE[size] = new float[size];
+            for (int i = 0; i < size; i++) scale[i] = Mth.sin((float)Math.PI * (i / (float)size)) + 1F;
+        }
+    }
+    private final double[] ySquared = new double[16];
+    private final double[] zSquared = new double[32];
     private final int[] rows = new int[32*16];
     private final int[] active = new int[32*16];
     private final BlockState[] sources = new BlockState[64];
@@ -59,31 +68,53 @@ public final class VeinRows {
         int xa=Math.max(x0,Mth.floor(x-r)),xb=Mth.floor(x+r);
         int ya=Math.max(y0,Mth.floor(y-r)),yb=Mth.floor(y+r);
         int za=Math.max(z0,Mth.floor(z-r)),zb=Mth.floor(z+r);
+        // Keep the same coordinates, division and strict boundary comparison.
+        // Each z term is shared by all occupied x/y rows of this ellipsoid.
+        for(int w=za;w<=zb;w++){
+            double dz=(w+.5-z)/r;
+            zSquared[w-za]=dz*dz;
+        }
+        for(int v=ya;v<=yb;v++){
+            double dy=(v+.5-y)/r;
+            ySquared[v-ya]=dy*dy;
+        }
+        int span=((1<<(zb-za+1))-1)<<(za-z0);
         for(int u=xa;u<=xb;u++){
             double dx=(u+.5-x)/r;
             if(dx*dx>=1)continue;
             for(int v=ya;v<=yb;v++){
-                double dy=(v+.5-y)/r,radial=dx*dx+dy*dy;
+                double radial=dx*dx+ySquared[v-ya];
                 if(radial>=1)continue;
                 int row=(v-y0)*32+(u-x0);
-                int mask=rows[row];
-                for(int w=za;w<=zb;w++){
-                    double dz=(w+.5-z)/r;
-                    if(radial+dz*dz<1)mask|=1<<(w-z0);
+                int before=rows[row],missing=span&~before;
+                if(missing==0)continue;
+                int mask=before;
+                for(int bits=missing;bits!=0;bits&=bits-1){
+                    int bit=Integer.numberOfTrailingZeros(bits);
+                    if(radial+zSquared[bit-(za-z0)]<1)mask|=1<<bit;
                 }
-                if(mask!=0&&rows[row]==0)active[count++]=row;
-                rows[row]=mask;
+                if(mask!=before){
+                    if(before==0)active[count++]=row;
+                    rows[row]=mask;
+                }
             }
         }
     }
     public boolean place(WorldGenLevel world,RandomSource rng,OreConfiguration config,
                          double xa,double xb,double za,double zb,double ya,double yb,int x0,int y0,int z0) {
         try{
+            float[] scale=SCALE[config.size];
+            double coverX=0,coverY=0,coverZ=0,coverR=0;
             for(int i=0;i<config.size;i++){
                 float t=i/(float)config.size;
                 double extent=rng.nextDouble()*config.size/16.0;
-                double radius=((Mth.sin((float)Math.PI*t)+1F)*extent+1)*.5;
-                raster(Mth.lerp(t,xa,xb),Mth.lerp(t,ya,yb),Mth.lerp(t,za,zb),radius,x0,y0,z0);
+                double radius=(scale[i]*extent+1)*.5;
+                double x=Mth.lerp(t,xa,xb),y=Mth.lerp(t,ya,yb),z=Mth.lerp(t,za,zb);
+                double dx=x-coverX,dy=y-coverY,dz=z-coverZ;
+                double room=coverR-radius-1.0e-6;
+                if(room>0 && dx*dx+dy*dy+dz*dz<room*room)continue;
+                raster(x,y,z,radius,x0,y0,z0);
+                coverX=x;coverY=y;coverZ=z;coverR=radius;
             }
             if(count==0)return false;
             boolean placed=false;
@@ -91,6 +122,8 @@ public final class VeinRows {
             try(var bulk=new BulkSectionAccess(world)){
                 net.minecraft.world.level.chunk.LevelChunkSection last=null;
                 int sx=0,sy=0,sz=0;
+                BlockState previous=null,state=null;
+                boolean direct=false;
                 for(int i=0;i<count;i++){
                     int row=active[i];
                     int x=x0+(row&31),y=y0+(row>>>5);
@@ -105,11 +138,15 @@ public final class VeinRows {
                             if(last==null)continue;
                         }
                         var old=last.getBlockState(x&15,y&15,z&15);
-                        var state=choose(old,config,rng);
+                        if(old!=previous){
+                            previous=old;
+                            state=choose(old,config,rng);
+                            direct=simple[System.identityHashCode(old)&63];
+                        }
                         if(state==null)continue;
                         // The BulkSectionAccess lease owns this palette. A swap
                         // between two inert solids leaves all four counters unchanged.
-                        if(simple[System.identityHashCode(old)&63])
+                        if(direct)
                             last.getStates().getAndSetUnchecked(x&15,y&15,z&15,state);
                         else last.setBlockState(x&15,y&15,z&15,state,false);
                         placed=true;

@@ -26,6 +26,34 @@ public record ChunkDemand(long sequence,String dimension,List<Long> positions,Se
             .thenComparingDouble(p->(double)dx(p,x)*dx(p,x)+(double)dz(p,z)*dz(p,z))
             .thenComparingInt(p->(int)(long)p).thenComparingInt(p->(int)(p>>32));
     }
+    /**
+     * The validated demand has unique positions in wire order. Stable partitioning
+     * by server urgency preserves the rank of each eligible position. Retain at
+     * most one window per group, even for a completely new view.
+     */
+    public static <T> List<T> admission(SequencedSet<Long> demand, Map<Long,T> tracked,
+            java.util.function.Predicate<T> waiting, java.util.function.Predicate<T> urgent,
+            int capacity, int ordinarySlots) {
+        if (capacity <= 0) return List.of();
+        int count = Math.min(capacity, demand.size());
+        int ordinaryLimit = Math.clamp(ordinarySlots, 0, count);
+        var result = new ArrayList<T>(count);
+        var ordinary = new ArrayList<T>(ordinaryLimit);
+        for (Long pos : demand) {
+            T task = tracked.get(pos);
+            if (task == null || !waiting.test(task)) continue;
+            if (urgent.test(task)) {
+                result.add(task);
+                if (result.size() == count) return result;
+            } else if (result.size() + ordinary.size() < ordinaryLimit) {
+                ordinary.add(task);
+            }
+        }
+        for (int i = 0; i < ordinary.size() && result.size() < ordinaryLimit; i++)
+            result.add(ordinary.get(i));
+        return result;
+    }
+
     public static int[] stationaryOrder(int radius) {
         if(radius<2||radius>32)throw new IllegalArgumentException("view");
         int half=radius+1,width=half*2+1;

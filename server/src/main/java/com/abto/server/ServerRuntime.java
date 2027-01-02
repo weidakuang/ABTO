@@ -180,9 +180,11 @@ public final class ServerRuntime {
         int replenishedAt=Integer.MIN_VALUE;
         final Map<Long,StrictTransfers.Initial> offeredById=new HashMap<>();
         Protocol.Config config;boolean ready,localGeneration,generationEligible,modernClient,verifiedFull;volatile boolean closed;
+        final AcceptanceBatch accepts=new AcceptanceBatch(this::sendBatch);
+        final FlightWindow flight=new FlightWindow();
         final WorkCredits credits;
         final WorkCredits transfers=new WorkCredits(Protocol.MAX_CANDIDATE_WINDOW);
-        Set<Long> cacheHints=Set.of();long demandSequence;String demandDimension="";final Map<Long,Integer> demand=new HashMap<>();
+        Set<Long> cacheHints=Set.of();long demandSequence;String demandDimension="";final LinkedHashMap<Long,Integer> demand=new LinkedHashMap<>();
         final GenerationBudget budget=new GenerationBudget(AbtoConfig.options().candidateWaitMillis());
         final java.util.concurrent.atomic.AtomicBoolean closeOnce=new java.util.concurrent.atomic.AtomicBoolean();
         final Map<Long,ServerTransfers.Pending> pending=new HashMap<>();long nextRequest;
@@ -200,13 +202,18 @@ public final class ServerRuntime {
             int urgent=AbtoConfig.options().generationThreads()<Runtime.getRuntime().availableProcessors()?1:0;
             credits=new WorkCredits(strict?Math.min(Protocol.MAX_CANDIDATE_WINDOW,AbtoConfig.options().transferWindow()+urgent):4);
             inbound=new OwnerMailbox<>(256,128,player.level().getServer(),m->{if(!closed)message(m);},this::fail);
-            tls=new TlsPipe(tlsIdentity,false,pools.io,bytes->AbtoNetwork.send(connection,bytes),inbound::submit,()->{},this::fail);
+            tls=new TlsPipe(tlsIdentity,false,pools.io,bytes->AbtoNetwork.send(connection,bytes),inbound::submit,()->{},this::fail,!Boolean.getBoolean("abto.legacyFullChunks"));
             this.outbound=outbound;
         }
         void send(Frames.Message message){
+            if(strict && server!=null && server.isSameThread() && accepts.append(message))return;
             if(outbound==null)tls.send(message);else outbound.accept(message);
         }
         void sendOffers(List<Frames.Message> batch){
+            accepts.flush();
+            sendBatch(batch);
+        }
+        private void sendBatch(List<Frames.Message> batch){
             if(outbound==null)tls.sendBatch(batch);else batch.forEach(outbound);
         }
         void opened(byte[] challenge) {

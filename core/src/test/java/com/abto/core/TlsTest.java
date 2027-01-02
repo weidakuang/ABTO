@@ -50,6 +50,17 @@ class TlsTest {
             client.send(new Frames.Message(Frames.PROOF,2,data));pump(server,client,c2s,s2c);
             assertFalse(server.ready());assertFalse(errors.isEmpty(),"oversized client upload must fail before allocation");
         }
+        for(boolean serverOffers:List.of(false,true))for(boolean clientOffers:List.of(false,true)){
+            c2s.clear();s2c.clear();errors.clear();
+            try(var server=new TlsPipe(serverContext,false,Runnable::run,s2c::add,m->{},()->{},errors::add,serverOffers);
+                var client=new TlsPipe(TlsContexts.client(pin),true,Runnable::run,c2s::add,m->{},()->{},errors::add,clientOffers)){
+                assertFalse(server.compactRecovery());assertFalse(client.compactRecovery());
+                server.start();client.start();pump(server,client,c2s,s2c);
+                assertTrue(errors.isEmpty(),errors.toString());assertTrue(server.ready()&&client.ready());
+                assertEquals(serverOffers&&clientOffers,server.compactRecovery());
+                assertEquals(server.compactRecovery(),client.compactRecovery());
+            }
+        }
         c2s.clear();s2c.clear();errors.clear();
         try(var server = new TlsPipe(serverContext,false,Runnable::run,s2c::add,m->{},()->{},errors::add);
             var impostorClient = new TlsPipe(TlsContexts.client(new byte[32]),true,Runnable::run,c2s::add,m->{},()->{},errors::add)) {

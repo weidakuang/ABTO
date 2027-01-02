@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration version="2.0" label="ABTO frame and service times">
+<event name="abto.GenerationStage"><setting name="enabled">false</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.ServerTick"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.StrictQueue"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.SendQueue"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.Pipeline"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.Candidate"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.Transfer"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.FrameInterval"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.TlsRecord"><setting name="enabled">false</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="abto.ChunkJourney"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="jdk.GCPhasePause"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="jdk.GarbageCollection"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="jdk.JavaMonitorEnter"><setting name="enabled">true</setting>
+<setting name="threshold">60 ms</setting><setting name="stackTrace">true</setting>
+</event>
+<event name="jdk.ThreadPark"><setting name="enabled">true</setting>
+<setting name="threshold">60 ms</setting><setting name="stackTrace">true</setting>
+</event>
+<event name="jdk.ExecutionSample"><setting name="enabled">true</setting>
+<setting name="period">40 ms</setting>
+</event>
+<event name="jdk.FileRead"><setting name="enabled">true</setting>
+<setting name="threshold">60 ms</setting><setting name="stackTrace">true</setting>
+</event>
+<event name="jdk.FileWrite"><setting name="enabled">true</setting>
+<setting name="threshold">60 ms</setting><setting name="stackTrace">true</setting>
+</event>
+<event name="jdk.FileForce"><setting name="enabled">true</setting>
+<setting name="threshold">60 ms</setting><setting name="stackTrace">true</setting>
+</event>
+<event name="jdk.SafepointBegin"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="jdk.SafepointEnd"><setting name="enabled">true</setting>
+<setting name="threshold">0 ms</setting><setting name="stackTrace">false</setting>
+</event>
+<event name="jdk.CPULoad"><setting name="enabled">true</setting>
+<setting name="period">1 s</setting>
+</event>
+</configuration>

@@ -54,11 +54,14 @@ class FullChunkPackingTest {
         }
     }
     private static Snapshot decodeStructured(byte[] raw)throws IOException {
+        return decodeStructured(raw,false);
+    }
+    private static Snapshot decodeStructured(byte[] raw,boolean compact)throws IOException {
         var packed=Compression.compress(raw);
         var frame=new byte[33+packed.length];
-        frame[32]=3;
+        frame[32]=(byte)(compact?4:3);
         System.arraycopy(packed,0,frame,33,packed.length);
-        return Recovery.decode(frame);
+        return Recovery.decode(frame,compact);
     }
     @Test void malformedDecisionLanesAreRejected()throws IOException {
         var frame=Recovery.encode(CONTEXT,fixture(1,29));
@@ -81,5 +84,97 @@ class FullChunkPackingTest {
             out.write(new byte[65536]);out.write(new byte[127]);
         });
         assertThrows(IOException.class,()->decodeStructured(raw));
+    }
+    @Test void compactRecoveryIsIndependentAndOptIn()throws IOException{
+        for(int size:new int[]{1,2,5,24,128}){
+            var original=fixture(size,17+size);
+            var compact=Recovery.encode(CONTEXT,original,true);
+            var legacy=Recovery.encode(CONTEXT,original);
+            assertEquals(4,compact[32]);
+            assertEquals(3,legacy[32]);
+            assertThrows(IOException.class,()->Recovery.decode(compact));
+            assertArrayEquals(original.encode(),Recovery.decode(compact,true).encode());
+            assertArrayEquals(original.encode(),Recovery.decode(legacy,true).encode());
+            assertArrayEquals(compact,Recovery.encode(CONTEXT,original,true));
+            assertThrows(IOException.class,()->Recovery.decode(Arrays.copyOf(compact,compact.length-1),true));
+            assertThrows(IOException.class,()->Recovery.decode(Arrays.copyOf(compact,compact.length+1),true));
+        }
+    }
+
+    @Test void compactPreservesHeightPaddingAndOpaqueTails()throws IOException{
+        var random=new Random(8281);
+        for(int words:new int[]{37,31,41}){
+            var meta=ByteBuffer.allocate(20+3*304+73);
+            random.nextBytes(meta.array());
+            meta.putInt(12,24);meta.putInt(16,3);
+            for(int i=0;i<3;i++)meta.putInt(24+304*i,i==1?words:37);
+            var original=fixture(24,18).withChanges(Map.of(0,meta.array()),Set.of());
+            var bytes=original.encode();
+            var wire=Recovery.encode(CONTEXT,original,true);
+            assertEquals(4,wire[32]);
+            assertArrayEquals(bytes,Recovery.decode(wire,true).encode());
+            assertArrayEquals(bytes,original.encode());
+        }
+    }
+
+    @Test void compactLongGapsCollisionsAndExtremeIds()throws IOException{
+        var parts=new TreeMap<Integer,byte[]>();
+        parts.put(0,ByteBuffer.allocate(16).putInt(12,128).array());
+        for(int i=1;i<=128;i++){
+            var section=ByteBuffer.allocate(4096*4);
+            for(int j=0;j<4096;j++)section.putInt(j==4095?Integer.MAX_VALUE:(i%3)*1024);
+            parts.put(i,section.array());
+        }
+        parts.put(255,new byte[6]);
+        var original=new Snapshot(parts);
+        var compact=Recovery.encode(CONTEXT,original,true);
+        assertEquals(4,compact[32]);
+        assertArrayEquals(original.encode(),Recovery.decode(compact,true).encode());
+        var bad=original.withChanges(Map.of(1,ByteBuffer.allocate(4096*4).putInt(600,-1).array()),Set.of());
+        var generic=Recovery.encode(CONTEXT,bad,true);
+        assertTrue(generic[32]==0||generic[32]==1);
+        assertArrayEquals(bad.encode(),Recovery.decode(generic,true).encode());
+    }
+
+    @Test void compactRejectsBadGapsAndTrailingData()throws IOException{
+        var original=fixture(1,33);
+        var frame=Recovery.encode(CONTEXT,original,true);
+        var bytes=Arrays.copyOfRange(frame,33,frame.length);
+        var raw=Compression.decompress(bytes,Snapshot.MAX_BYTES);
+        assertEquals(1,raw[37]); // One-byte gap stream after header, suffix and six empty lanes.
+        assertEquals(0,raw[38]);
+        for(int i=0;i<raw.length;i++){
+            var truncated=Arrays.copyOf(raw,i);
+            assertThrows(IOException.class,()->decodeStructured(truncated,true));
+        }
+        for(int offset:new int[]{0,1,17,18,31,37,38}){
+            var invalid=raw.clone();invalid[offset]=(byte)255;
+            assertThrows(IOException.class,()->decodeStructured(invalid,true),"offset "+offset);
+        }
+        var remainder=raw.clone();remainder[38]=1;
+        assertThrows(IOException.class,()->decodeStructured(remainder,true));
+        assertThrows(IOException.class,()->decodeStructured(Arrays.copyOf(raw,raw.length+1),true));
+        var oversized=Binary.write(out->{
+            out.writeByte(128);out.writeByte(16);out.write(new byte[12]);out.writeInt(128);
+            out.write(new byte[]{(byte)0x81,(byte)0x80,4});out.write(new byte[65536]);out.write(new byte[127]);
+        });
+        assertThrows(IOException.class,()->decodeStructured(oversized,true));
+    }
+
+    @Test void compactRoundTripsConcurrentEncoders()throws Exception{
+        var original=fixture(12,42);
+        var expected=Recovery.encode(CONTEXT,original,true);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(6)){
+            var tests=new ArrayList<java.util.concurrent.Future<Boolean>>();
+            for(int k=0;k<72;k++){
+                int seed=k;
+                tests.add(pool.submit(()->{
+                    var data=fixture(12,seed);
+                    var compact=Recovery.encode(CONTEXT,data,true);
+                    return data.sameContent(Recovery.decode(compact,true))&&Arrays.equals(expected,Recovery.encode(CONTEXT,original,true));
+                }));
+            }
+            for(var test:tests)assertTrue(test.get());
+        }
     }
 }

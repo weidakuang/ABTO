@@ -44,6 +44,14 @@ public final class MemoryServer extends MinecraftServer {
         public void updateFocus(ResourceKey<Level> d,ChunkPos p){}
     };
     private final boolean pristine;
+    private final Executor generationWorkers;
+    private static final boolean NATIVE_CANDIDATE_LOADS = Boolean.getBoolean("abto.nativeCandidateLoads");
+
+    public static boolean freshRelief(ServerLevel level) {
+        return !NATIVE_CANDIDATE_LOADS && level.getServer() instanceof MemoryServer memory && memory.pristine
+            && level.getChunkSource().getGenerator() instanceof com.abto.minecraft.ReliefGenerator;
+    }
+    public Executor generationWorkers() { return generationWorkers; }
     public boolean pristineOnly(){return pristine;}
     public MemoryServer(LevelStorageSource.LevelStorageAccess storage,PackRepository packs,WorldStem stem,Executor workers) {
         this(storage,packs,stem,workers,false);
@@ -52,6 +60,7 @@ public final class MemoryServer extends MinecraftServer {
         super(Thread.currentThread(),storage,packs,stem,Optional.empty(),Proxy.NO_PROXY,DataFixers.getDataFixer(),
             new Services(null,null,null,null,null),QUIET,false,new NotificationManager());
         this.pristine=pristine;
+        this.generationWorkers=workers;
         setPlayerList(new PlayerList(this,stem.registries(),playerDataStorage,notificationManager()){});
         getPlayerList().setViewDistance(2);getPlayerList().setSimulationDistance(0);setAutoSave(false);
         var dimensions=registryAccess().lookupOrThrow(Registries.LEVEL_STEM);

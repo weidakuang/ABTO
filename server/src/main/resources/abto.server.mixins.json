@@ -4,6 +4,7 @@
   "package": "com.abto.server.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "UniformSectionMixin",
     "BaselineAttachmentMixin",
     "BaselinePromotionMixin",
     "PlayerChunkSenderMixin",

@@ -1,16 +1,20 @@
-# Install and upgrade ABTO 0.2.0
+# Install and upgrade ABTO 0.2.1
 
-Download the two signed JARs or the [combined package](https://github.com/weidakuang/ABTO/releases/tag/v0.2.0). If you use the ZIP, extract it first. The folder names indicate which endpoint gets each JAR. Leave the optional JVM profiles out for the initial test. Check the files against the `SHA256SUMS` file from the same release.
+Download the two signed JARs or the [combined package](https://github.com/weidakuang/ABTO/releases/tag/v0.2.1). If you use the ZIP, extract it first. The folder names indicate which endpoint gets each JAR. Leave the optional JVM profiles out for the initial test. Check the files against the `SHA256SUMS` file from the same release.
 
 Use Minecraft Java 26.2, Forge 65.1.3 and Java 25. The dedicated server needs a full JDK 25 with `keytool` for first start. Both sides must use protocol 20. Back up saves and remove older ABTO JARs before upgrading.
 
+## Upgrading from 0.2.0
+
+Stop both endpoints, back up the save and `config/abto/`, then replace the two JARs together. Keep the existing world generator, server identity and client trust records. Protocol 20 and the world format are unchanged. Compact recovery is negotiated automatically. See the [flight and rollback guide](flight-0.2.1.md).
+
 ## Upgrading from 0.1.4 Beta or an earlier build
 
-Stop both endpoints and replace the two JARs together. Keep the server's `config/abto/` directory, including its identity marker, and the client's existing trust records. Never copy a private server identity into a client instance. Test a copy of the save before upgrading a live world. A restart clears the RAM cache. A 0.1.4 Beta client uses protocol 19 and cannot join a 0.2.0 server. Replace any 0.1.5-dev test JARs as well.
+Stop both endpoints and replace the two JARs together. Keep the server's `config/abto/` directory, including its identity marker, and the client's existing trust records. Never copy a private server identity into a client instance. Test a copy of the save before upgrading a live world. A restart clears the RAM cache. A 0.1.4 Beta client uses protocol 19 and cannot join a 0.2.1 server. Replace any 0.1.5-dev test JARs as well.
 
 ## Players
 
-1. Put `ABTO-client-0.2.0.jar` in your Forge instance's `mods/` directory.
+1. Put `ABTO-client-0.2.1.jar` in your Forge instance's `mods/` directory.
 2. Start Forge and join the server using the address supplied by its owner.
 3. On first connection, ABTO verifies the connection and the signed configuration, then remembers the server's public fingerprints. Future connections to the same address and port must present both keys.
 
@@ -18,7 +22,7 @@ The same client JAR works on independent servers. Players need no Python tools, 
 
 ## Server owners
 
-1. Put `ABTO-server-0.2.0.jar` in the dedicated server's `mods/` directory. Use the same server JAR for each installation. Give each server its own working directory.
+1. Put `ABTO-server-0.2.1.jar` in the dedicated server's `mods/` directory. Use the same server JAR for each installation. Give each server its own working directory.
 2. For a fresh Relief V6 world with hybrid delivery, choose an unused `level-name` and set the following properties before generating the world. Keep normal Minecraft account authentication and add players to the allowlist with `whitelist add <player>` in the server console.
 
 ```properties

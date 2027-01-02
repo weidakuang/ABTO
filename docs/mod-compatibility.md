@@ -1,4 +1,4 @@
-# ABTO 0.2.0 with other mods and data packs
+# ABTO 0.2.1 with other mods and data packs
 
 Minecraft Java 26.2 · Forge 65.1.3 · JDK 25 · Protocol 20
 
@@ -7,7 +7,7 @@ ABTO no longer rejects a server, a connection or a generation job based on the n
 ## Install
 
 1. Back up the world and the server's `config/abto/` directory before changing a mod pack. Try terrain changes on a copy or a fresh world first.
-2. Stop the game and server. Replace previous ABTO JARs on both sides, including earlier builds with the same version number. Put `ABTO-client-0.2.0.jar` in the player's `mods/` directory and `ABTO-server-0.2.0.jar` in the dedicated server's `mods/` directory.
+2. Stop the game and server. Replace previous ABTO JARs on both sides, including earlier builds with the same version number. Put `ABTO-client-0.2.1.jar` in the player's `mods/` directory and `ABTO-server-0.2.1.jar` in the dedicated server's `mods/` directory.
 3. Install other mods and data packs as their authors specify. ABTO does not copy the server's data pack files to the client's local generator. Keep `online-mode=true` and `white-list=true` and add the players to the server allowlist. Server identity checks still apply.
 4. Start the server and reconnect. A change to generator resources during a session can require a reconnect. Changing a preset does not convert existing terrain.
 

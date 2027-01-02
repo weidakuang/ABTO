@@ -12,5 +12,6 @@ public final class WorkCredits {
     public Long started(long id){return reserved.get(id);}
     public Long release(long id){return reserved.remove(id);}
     public int size(){return reserved.size();}
+    public int remaining(){return limit-reserved.size();}
     public void clear(){reserved.clear();}
 }

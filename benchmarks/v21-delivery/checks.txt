@@ -1,0 +1,83 @@
+ABTO 0.2.1-dev delivery verification
+Minecraft Java 26.2, Forge 65.1.3, protocol 20
+
+Core JUnit results
+AArch64 Java 25.0.3 Gradle tasks
+test 144
+testObfuscated 144
+x86-64 Java under Rosetta on Apple Silicon
+standard x86_64 java=25.0.3+9-LTS passed=144 failed=0 skipped=0
+obfuscated x86_64 java=25.0.3+9-LTS passed=144 failed=0 skipped=0
+
+prior distribution SHA-256
+524e1c9d8908ed7403a0d9504abe1bf9b04008faa79c9fd2f15aea4600c1d3fe  ABTO-client-0.2.1-dev.jar
+b5f0afc15880f5e73a0dadcf2df57b67220a63a899036c8bb9ecd90bd923cae2  ABTO-server-0.2.1-dev.jar
+old distribution SHA-256
+5068f0c850c23d57c38138a94289c5b4f3af6a92a81513c433abc7ce3a06ebf9  ABTO-client-0.2.1-dev.jar
+24d955f5d02b3c37146d19fec0276fb0e4875a4803c6cd94ee06e453835f7f79  ABTO-server-0.2.1-dev.jar
+Trial build distribution SHA-256 (new, fixed)
+356b24a400d3f1f9eadea4d104249c9d77c02ce5066d2e3afade610847dc54c7  ABTO-client-0.2.1-dev.jar
+ce4c597577bb82dbba3e27b5bdc540b2688e98fcc8bdb2e82997cfa36ae6d3a9  ABTO-server-0.2.1-dev.jar
+
+Local game test fixtures
+v6pristine
+ABTO_PRISTINE_DIGEST_PASS samples=768 digest=41ed11cf3589e1e719478578e92344ce903fbb744d5b8ab6b3efca33bb4a9bca
+v6reference
+ABTO_PRISTINE_DIGEST_PASS samples=768 digest=41ed11cf3589e1e719478578e92344ce903fbb744d5b8ab6b3efca33bb4a9bca
+v6matrix
+ABTO_AUTHORITY_DETERMINISM_PASS comparisons=18
+v6recovery
+ABTO_BASELINE_RECONSTRUCTION_PASS independent_proof=true authority_unchanged=true full=0
+ABTO_READY_SELECTION_PASS quota=1 blocked_nearest_retained=true verified_farther_sent=true
+ABTO_DEMAND_ADMISSION_PASS requested_only=true tracked_only=true stale_ignored=true split_credits=true duplicate_release=true
+ABTO_CACHE_PASS exact=true stale_rechallenged=true
+ABTO_VERIFIED_RECOVERY_PASS isolated=true correction=true local_failure=true bounded_retry=true
+ABTO_STRICT_TRANSFER_PASS full=0 delta=0 hmac=true snapshot_frozen=true native_updates_ordered=true queue_released=true
+v5recovery
+ABTO_BASELINE_RECONSTRUCTION_PASS independent_proof=true authority_unchanged=true full=0
+ABTO_READY_SELECTION_PASS quota=1 blocked_nearest_retained=true verified_farther_sent=true
+ABTO_DEMAND_ADMISSION_PASS requested_only=true tracked_only=true stale_ignored=true split_credits=true duplicate_release=true
+ABTO_CACHE_PASS exact=true stale_rechallenged=true
+ABTO_VERIFIED_RECOVERY_PASS isolated=true correction=true local_failure=true bounded_retry=true
+ABTO_STRICT_TRANSFER_PASS full=0 delta=0 hmac=true snapshot_frozen=true native_updates_ordered=true queue_released=true
+
+Both strict transfer suites also ran the uniform and mixed section assertions.
+Each fixture packed, unpacked, serialized and read six sections with 4096 values each.
+Final rebuild distribution SHA-256
+74d75ea69eb2e9e6cff8bd97d9ae65f25546996fd1f4313b88d16d1b7a8fa601  ABTO-client-0.2.1-dev.jar
+d8fa49800d93d2edf070acb685d02529a7d41a7cae081159c8b0100761f67013  ABTO-server-0.2.1-dev.jar
+
+Final core verification
+test 144
+testObfuscated 144
+standard x86_64 java=25.0.3+9-LTS passed=144 failed=0 skipped=0
+obfuscated x86_64 java=25.0.3+9-LTS passed=144 failed=0 skipped=0
+
+Extracted geometry differential test
+veins=57000 spheres=2052000 covered_cells=12065596 row_masks_equal=true order_equal=true draws_equal=true
+
+Final server encoder and separate client decoder, cross-architecture
+v5a
+aarch64 mode=3 identical=1024 bytes=4348393
+aarch64 mode=4 identical=1024 bytes=4067411
+x86_64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
+v5b
+aarch64 mode=3 identical=1024 bytes=4346444
+aarch64 mode=4 identical=1024 bytes=4065604
+x86_64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
+v6
+aarch64 mode=3 identical=1024 bytes=3870115
+aarch64 mode=4 identical=1024 bytes=3650481
+x86_64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
+v5a
+x86_64 mode=3 identical=1024 bytes=4348393
+x86_64 mode=4 identical=1024 bytes=4067411
+aarch64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
+v5b
+x86_64 mode=3 identical=1024 bytes=4346444
+x86_64 mode=4 identical=1024 bytes=4065604
+aarch64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
+v6
+x86_64 mode=3 identical=1024 bytes=3870115
+x86_64 mode=4 identical=1024 bytes=3650481
+aarch64 25.0.3+9-LTS 1024 legacy and 1024 compact frames verified
